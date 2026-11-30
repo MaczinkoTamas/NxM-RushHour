@@ -1,8 +1,6 @@
 package nye.progtech.model.map;
 
 import nye.progtech.model.GameSave;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -11,9 +9,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Logger;
 
 public final class GameSession {
-    private static final Logger LOGGER = LoggerFactory.getLogger(GameSession.class);
+    private static final Logger LOGGER = Logger.getLogger(GameSession.class.getName());
 
     private final Level level;
     private final Deque<Move> history = new ArrayDeque<>();
@@ -170,12 +169,13 @@ public final class GameSession {
         winner = findWinner();
         if (isWon()) {
             TargetOwner currentWinner = winner;
-            LOGGER.info("A játék győztese: {} ({})", currentWinner, level.name());
+            LOGGER.info(() -> "A játék győztese: " + currentWinner + " (" + level.name() + ")");
             return new MoveResult(true, distance,
                     currentWinner == TargetOwner.HUMAN ? "Az emberi játékos nyert."
                             : "Az AI nyert.");
         }
-        LOGGER.info("Járműmozgatás: {}, {}, lépések: {}", vehicleId, direction, distance);
+        LOGGER.info(() -> "Járműmozgatás: " + vehicleId + ", " + direction
+                + ", lépések: " + distance);
         return new MoveResult(true, distance, distance + " lépés sikeresen megtéve.");
     }
 
@@ -243,7 +243,7 @@ public final class GameSession {
             totalSteps--;
         }
         winner = findWinner();
-        LOGGER.info("{} lépés visszavonva.", moveCount);
+        LOGGER.info(() -> moveCount + " lépés visszavonva.");
     }
 
     public GameSave save(String name) {
@@ -251,13 +251,13 @@ public final class GameSession {
                 .map(vehicle -> new GameSave.VehiclePosition(
                         vehicle.id(), vehicle.row(), vehicle.column()))
                 .toList();
-        LOGGER.info("Játékállás mentésre előkészítve: {}", name);
+        LOGGER.info(() -> "Játékállás mentésre előkészítve: " + name);
         return new GameSave(name, level.id(), steps(), positions);
     }
 
     public void leaveLevel() {
         active = false;
-        LOGGER.info("Pálya elhagyva: {}", level.name());
+        LOGGER.info(() -> "Pálya elhagyva: " + level.name());
     }
 
     private String movementProblem(
@@ -372,7 +372,7 @@ public final class GameSession {
     }
 
     private MoveResult reject(String message) {
-        LOGGER.warn("{}", message);
+        LOGGER.log(java.util.logging.Level.WARNING, message);
         return new MoveResult(false, 0, message);
     }
 
