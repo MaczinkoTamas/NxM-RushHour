@@ -43,7 +43,7 @@ class ConsoleGameTest {
         assertTrue(output.contains("D (le)"));
         assertTrue(output.contains("# = akadály"));
         assertFalse(output.contains("Játékos 1 következik."));
-        assertTrue(output.contains("A  B  C  D  E  F"));
+        assertTrue(output.contains("A   B   C   D   E   F"));
         assertTrue(output.contains(" 6 "));
         assertTrue(output.contains("AI-lépés"));
         assertTrue(output.contains("lépések: 2"));
