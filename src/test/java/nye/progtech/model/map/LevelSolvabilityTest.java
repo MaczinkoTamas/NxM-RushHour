@@ -1,5 +1,8 @@
 package nye.progtech.model.map;
 
+import nye.progtech.service.GameSession;
+import nye.progtech.persistence.LevelLoader;
+
 import org.junit.jupiter.api.Test;
 
 import nye.progtech.model.mainmenu.settings.Difficulty;
@@ -98,12 +101,9 @@ class LevelSolvabilityTest {
         for (Level level : LevelLoader.loadLevels()) {
             Set<Obstacles.Cell> occupied = new HashSet<>();
             for (Vehicle vehicle : level.vehicles()) {
-                for (int part = 0; part < vehicle.length(); part++) {
-                    int row = vehicle.row()
-                            + (vehicle.orientation() == Orientation.VERTICAL ? part : 0);
-                    int column = vehicle.column()
-                            + (vehicle.orientation() == Orientation.HORIZONTAL ? part : 0);
-                    Obstacles.Cell cell = new Obstacles.Cell(row, column);
+                for (Obstacles.Cell cell : vehicle.occupiedCells()) {
+                    int row = cell.row();
+                    int column = cell.column();
                     assertTrue(row >= 0 && column >= 0
                                     && row < level.rowCount() && column < level.columnCount(),
                             () -> "Vehicle outside the board in " + level.name());
@@ -262,10 +262,9 @@ class LevelSolvabilityTest {
             Position next,
             Direction direction
     ) {
-        for (int part = 0; part < moving.length(); part++) {
-            int row = next.row() + (moving.orientation() == Orientation.VERTICAL ? part : 0);
-            int column = next.column()
-                    + (moving.orientation() == Orientation.HORIZONTAL ? part : 0);
+        for (Obstacles.Cell cell : moving.occupiedCellsAt(next.row(), next.column())) {
+            int row = cell.row();
+            int column = cell.column();
             TargetGoal goal = moving.target()
                     ? level.targetGoal(moving.targetOwner()) : null;
             boolean exitCell = goal != null
@@ -293,16 +292,8 @@ class LevelSolvabilityTest {
     }
 
     private boolean occupies(Vehicle vehicle, Position position, int row, int column) {
-        for (int part = 0; part < vehicle.length(); part++) {
-            int occupiedRow = position.row()
-                    + (vehicle.orientation() == Orientation.VERTICAL ? part : 0);
-            int occupiedColumn = position.column()
-                    + (vehicle.orientation() == Orientation.HORIZONTAL ? part : 0);
-            if (occupiedRow == row && occupiedColumn == column) {
-                return true;
-            }
-        }
-        return false;
+        return vehicle.occupiedCellsAt(position.row(), position.column())
+                .contains(new Obstacles.Cell(row, column));
     }
 
     // Egy állapot csak a járművek kezdőmezőit tárolja; hossz és tájolás a pályaadatból ismert.

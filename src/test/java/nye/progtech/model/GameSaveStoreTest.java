@@ -1,8 +1,8 @@
 package nye.progtech.model;
 
 import nye.progtech.persistence.GameSaveStore;
-import nye.progtech.model.map.GameSession;
-import nye.progtech.model.map.LevelLoader;
+import nye.progtech.service.GameSession;
+import nye.progtech.persistence.LevelLoader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

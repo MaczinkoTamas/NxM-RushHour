@@ -1,8 +1,6 @@
 package nye.progtech.service;
 
 import nye.progtech.model.mainmenu.settings.GameSettings;
-import nye.progtech.model.map.GameSession;
-import nye.progtech.model.map.RandomAiPlayer;
 
 import java.util.Objects;
 import java.util.Optional;

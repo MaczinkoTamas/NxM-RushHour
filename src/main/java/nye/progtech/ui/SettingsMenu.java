@@ -4,9 +4,7 @@ import nye.progtech.model.mainmenu.settings.Difficulty;
 import nye.progtech.model.mainmenu.settings.GameMode;
 import nye.progtech.model.mainmenu.settings.GameSettings;
 import nye.progtech.model.map.Level;
-import nye.progtech.model.map.LevelLoader;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
@@ -20,10 +18,6 @@ public record SettingsMenu(GameSettings settings, List<Level> levels) {
             throw new IllegalArgumentException("No levels found for "
                     + settings.difficulty().displayName() + " difficulty");
         }
-    }
-
-    public static SettingsMenu load(GameSettings settings) throws IOException {
-        return new SettingsMenu(settings, LevelLoader.loadLevels());
     }
 
     public Difficulty selectedDifficulty() {

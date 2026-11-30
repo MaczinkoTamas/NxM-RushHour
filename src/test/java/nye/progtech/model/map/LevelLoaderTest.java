@@ -1,5 +1,8 @@
 package nye.progtech.model.map;
 
+import nye.progtech.service.GameSession;
+import nye.progtech.persistence.LevelLoader;
+
 import nye.progtech.model.mainmenu.settings.Difficulty;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -255,10 +258,9 @@ class LevelLoaderTest {
         int targetRow = target.row();
         int firstExitColumn = target.column() + target.length();
         // A kijáratsáv attól függ, melyik oldalon hagyhatja el a céljármű a táblát.
-        for (int part = 0; part < vehicle.length(); part++) {
-            int row = vehicle.row() + (vehicle.orientation() == Orientation.VERTICAL ? part : 0);
-            int column = vehicle.column()
-                    + (vehicle.orientation() == Orientation.HORIZONTAL ? part : 0);
+        for (Obstacles.Cell cell : vehicle.occupiedCells()) {
+            int row = cell.row();
+            int column = cell.column();
             boolean inExitLane = level.exitSide() == ExitSide.RIGHT
                     ? column >= firstExitColumn && column < level.columnCount()
                     : column < target.column();

@@ -3,9 +3,9 @@ package nye.progtech.service;
 import nye.progtech.model.mainmenu.settings.Difficulty;
 import nye.progtech.model.mainmenu.settings.GameMode;
 import nye.progtech.model.mainmenu.settings.GameSettings;
-import nye.progtech.model.map.GameSession;
-import nye.progtech.model.map.LevelLoader;
-import nye.progtech.model.map.RandomAiPlayer;
+import nye.progtech.service.GameSession;
+import nye.progtech.persistence.LevelLoader;
+import nye.progtech.service.RandomAiPlayer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

@@ -11,6 +11,6 @@ v1.2 (2026. 11. 22.) Clean code, Hygiene
 
 v1.3 (2026. 11. 28.) Board border and coordinate alignment
 
-v1.4 (2026. 11. 30.) Updated Maven dependencies and build plugins; fixed the board-coordinate output test. Verified with `mvn clean install`.
+v1.4 (2026. 11. 30.) Updated Maven dependencies and build plugins; moved game rules, level parsing, and console UI into their respective packages; centralized vehicle cell handling; removed unused menu code; fixed the board-coordinate output test.
 
 

@@ -1,5 +1,8 @@
 package nye.progtech.model.map;
 
+import nye.progtech.service.GameSession;
+import nye.progtech.service.RandomAiPlayer;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;

@@ -87,15 +87,13 @@ public record Level(
             int columnCount,
             Set<Obstacles.Cell> occupiedCells
     ) {
-        for (int offset = 0; offset < vehicle.length(); offset++) {
-            int row = vehicle.row()
-                    + (vehicle.orientation() == Orientation.VERTICAL ? offset : 0);
-            int column = vehicle.column()
-                    + (vehicle.orientation() == Orientation.HORIZONTAL ? offset : 0);
+        for (Obstacles.Cell cell : vehicle.occupiedCells()) {
+            int row = cell.row();
+            int column = cell.column();
             if (row >= rowCount || column >= columnCount) {
                 throw new IllegalArgumentException("Vehicle extends beyond the board: " + vehicle.id());
             }
-            if (!occupiedCells.add(new Obstacles.Cell(row, column))) {
+            if (!occupiedCells.add(cell)) {
                 throw new IllegalArgumentException(
                         "Vehicles overlap at row " + row + ", column " + column);
             }

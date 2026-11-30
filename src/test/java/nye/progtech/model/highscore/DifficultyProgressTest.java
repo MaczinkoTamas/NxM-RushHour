@@ -1,7 +1,7 @@
 package nye.progtech.model.highscore;
 
 import nye.progtech.model.mainmenu.settings.Difficulty;
-import nye.progtech.model.map.LevelLoader;
+import nye.progtech.persistence.LevelLoader;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

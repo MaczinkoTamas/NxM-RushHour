@@ -1,5 +1,7 @@
 package nye.progtech.model.map;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public record Vehicle(
@@ -49,6 +51,25 @@ public record Vehicle(
     // A rövid jelölőből adja meg a jármű színét.
     public String marker() {
         return color.marker();
+    }
+
+    public List<Obstacles.Cell> occupiedCells() {
+        return occupiedCellsAt(row, column);
+    }
+
+    public List<Obstacles.Cell> occupiedCellsAt(int startRow, int startColumn) {
+        List<Obstacles.Cell> cells = new ArrayList<>(length);
+        for (int offset = 0; offset < length; offset++) {
+            int occupiedRow = startRow + (orientation == Orientation.VERTICAL ? offset : 0);
+            int occupiedColumn = startColumn
+                    + (orientation == Orientation.HORIZONTAL ? offset : 0);
+            cells.add(new Obstacles.Cell(occupiedRow, occupiedColumn));
+        }
+        return List.copyOf(cells);
+    }
+
+    public boolean occupies(int row, int column) {
+        return occupiedCells().contains(new Obstacles.Cell(row, column));
     }
 
     // A pálya méretével együtt a belső pozíciót felhasználói koordinátává alakítja.

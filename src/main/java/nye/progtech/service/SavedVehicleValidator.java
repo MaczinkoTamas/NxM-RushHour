@@ -1,4 +1,10 @@
-package nye.progtech.model.map;
+package nye.progtech.service;
+
+import nye.progtech.model.map.ExitSide;
+import nye.progtech.model.map.Level;
+import nye.progtech.model.map.Obstacles;
+import nye.progtech.model.map.TargetGoal;
+import nye.progtech.model.map.Vehicle;
 
 import java.util.HashSet;
 import java.util.List;
@@ -35,11 +41,9 @@ final class SavedVehicleValidator {
             Set<Obstacles.Cell> occupiedCells
     ) {
         boolean targetAtExit = vehicle.target() && isAtExit(level, vehicle);
-        for (int part = 0; part < vehicle.length(); part++) {
-            int row = vehicle.row()
-                    + (vehicle.orientation() == Orientation.VERTICAL ? part : 0);
-            int column = vehicle.column()
-                    + (vehicle.orientation() == Orientation.HORIZONTAL ? part : 0);
+        for (Obstacles.Cell cell : vehicle.occupiedCells()) {
+            int row = cell.row();
+            int column = cell.column();
             if (isOutside(level, row, column)) {
                 if (isAllowedExitCell(level, vehicle, targetAtExit, row, column)) {
                     continue;
@@ -47,7 +51,6 @@ final class SavedVehicleValidator {
                 throw new IllegalArgumentException("Saved vehicle is outside the board.");
             }
 
-            Obstacles.Cell cell = new Obstacles.Cell(row, column);
             if (level.obstacles().cells().contains(cell) || !occupiedCells.add(cell)) {
                 throw new IllegalArgumentException(
                         "Saved vehicles overlap each other or an obstacle.");

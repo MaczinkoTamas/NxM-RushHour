@@ -1,9 +1,7 @@
 package nye.progtech.persistence;
 
 import nye.progtech.model.GameSave;
-import nye.progtech.model.map.GameSession;
-import nye.progtech.model.map.LevelLoader;
-
+import nye.progtech.service.GameSession;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;

@@ -1,5 +1,8 @@
 package nye.progtech.model.map;
 
+import nye.progtech.service.GameSession;
+import nye.progtech.persistence.LevelLoader;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

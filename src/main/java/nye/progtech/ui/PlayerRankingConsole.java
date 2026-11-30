@@ -1,4 +1,4 @@
-package nye.progtech;
+package nye.progtech.ui;
 
 import nye.progtech.persistence.ranking.PlayerWinRepository;
 import nye.progtech.model.ranking.PlayerWins;
