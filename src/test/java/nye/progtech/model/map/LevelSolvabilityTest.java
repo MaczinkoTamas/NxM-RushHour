@@ -43,7 +43,7 @@ class LevelSolvabilityTest {
 
         assertTrue(session.moveSteps("KK", Direction.UP, 1).successful());
         assertTrue(session.moveSteps("NN", Direction.UP, 1).successful());
-        assertTrue(session.moveSteps("PP", Direction.LEFT, 2).successful());
+        assertTrue(session.moveSteps("PP", Direction.LEFT, 3).successful());
 
         assertTrue(session.targetReached(TargetOwner.AI));
         assertFalse(session.targetReached(TargetOwner.HUMAN));
@@ -69,7 +69,7 @@ class LevelSolvabilityTest {
                     .exitCoordinate().rowIndex(level.rowCount());
             boolean targetAlreadyAtExit = level.exitSide() == ExitSide.RIGHT
                     ? target.column() + target.length() - 1 >= level.columnCount()
-                    : target.column() == 0;
+                    : target.column() < 0;
             assertFalse(targetAlreadyAtExit,
                     () -> "Target starts at the exit in " + level.name());
             Set<String> blockers = new HashSet<>();
@@ -182,7 +182,7 @@ class LevelSolvabilityTest {
         Vehicle target = level.targetFor(TargetOwner.HUMAN);
         boolean leftExit = level.exitSide() == ExitSide.LEFT;
         Direction exitDirection = leftExit ? Direction.LEFT : Direction.RIGHT;
-        int exitDistance = leftExit ? target.column()
+        int exitDistance = leftExit ? target.column() + 1
                 : level.columnCount() - target.column() - target.length() + 1;
         return session.moveSteps(target.id(), exitDirection, exitDistance).successful()
                 && session.targetReached(TargetOwner.HUMAN);
@@ -214,7 +214,7 @@ class LevelSolvabilityTest {
                     && (level.exitSide() == ExitSide.RIGHT
                             && targetPosition.column() + target.length() - 1
                                     >= level.columnCount()
-                        || level.exitSide() == ExitSide.LEFT && targetPosition.column() == 0)) {
+                        || level.exitSide() == ExitSide.LEFT && targetPosition.column() < 0)) {
                 return true;
             }
             for (int index = 0; index < vehicles.size(); index++) {
@@ -267,10 +267,12 @@ class LevelSolvabilityTest {
             int column = cell.column();
             TargetGoal goal = moving.target()
                     ? level.targetGoal(moving.targetOwner()) : null;
-            boolean exitCell = goal != null
-                    && row == goal.exitCoordinate().rowIndex(level.rowCount())
-                    && direction == Direction.RIGHT && goal.exitSide() == ExitSide.RIGHT
-                    && column == level.columnCount();
+            boolean exitingRight = direction == Direction.RIGHT
+                    && goal != null && goal.exitSide() == ExitSide.RIGHT;
+            boolean exitingLeft = direction == Direction.LEFT
+                    && goal != null && goal.exitSide() == ExitSide.LEFT;
+            boolean exitCell = (exitingRight || exitingLeft)
+                    && goal.isExitCell(row, column, level.rowCount(), level.columnCount());
             if (row < 0 || column < 0 || row >= level.rowCount() || column >= level.columnCount()) {
                 if (!exitCell) {
                     return false;

@@ -30,7 +30,15 @@ class GameSessionExitTest {
     void aiWinsWhenItsTargetReachesItsOwnExit() {
         GameSession session = new GameSession(LevelTestFixtures.openLevel());
 
+        // Given: the AI target is one cell away from its own left exit.
         assertTrue(session.moveSteps("BB", Direction.LEFT, 4).successful());
+        assertFalse(session.targetReached(TargetOwner.AI));
+        assertFalse(session.isWon());
+
+        // When: the AI target slides through the exit.
+        assertTrue(session.moveSteps("BB", Direction.LEFT, 1).successful());
+
+        // Then: the AI wins, and the human cannot continue.
         assertTrue(session.targetReached(TargetOwner.AI));
         assertTrue(session.isWon());
         assertEquals(TargetOwner.AI, session.winner());
@@ -60,9 +68,29 @@ class GameSessionExitTest {
                 vehicles, fixture.obstacles());
         GameSession session = new GameSession(leftExitLevel);
 
+        // Given: the human target is aligned with its left exit.
         assertTrue(session.moveSteps("RR", Direction.LEFT, 2).successful());
+        assertFalse(session.targetReached(TargetOwner.HUMAN));
+
+        // When: the exit coordinate is selected, it slides through column A.
+        assertTrue(session.move("RR", "A4").successful());
+
+        // Then: the human wins.
         assertTrue(session.targetReached(TargetOwner.HUMAN));
         assertTrue(session.isWon());
         assertEquals(TargetOwner.HUMAN, session.winner());
+    }
+
+    @Test
+    void targetCannotWinThroughTheWrongExit() {
+        GameSession session = new GameSession(LevelTestFixtures.openLevel());
+
+        // Given: the human exit is on the right, and RR is at the left board edge.
+        // When: RR tries to leave through the left edge.
+        assertFalse(session.moveSteps("RR", Direction.LEFT, 1).successful());
+
+        // Then: the move is rejected and the game remains unfinished.
+        assertFalse(session.targetReached(TargetOwner.HUMAN));
+        assertFalse(session.isWon());
     }
 }

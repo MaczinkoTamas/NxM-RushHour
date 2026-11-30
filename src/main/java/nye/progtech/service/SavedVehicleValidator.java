@@ -1,6 +1,5 @@
 package nye.progtech.service;
 
-import nye.progtech.model.map.ExitSide;
 import nye.progtech.model.map.Level;
 import nye.progtech.model.map.Obstacles;
 import nye.progtech.model.map.TargetGoal;
@@ -40,12 +39,14 @@ final class SavedVehicleValidator {
             Vehicle vehicle,
             Set<Obstacles.Cell> occupiedCells
     ) {
-        boolean targetAtExit = vehicle.target() && isAtExit(level, vehicle);
+        TargetGoal goal = vehicle.target() ? level.targetGoal(vehicle.targetOwner()) : null;
+        boolean targetAtExit = goal != null
+                && goal.isAtExit(vehicle, level.rowCount(), level.columnCount());
         for (Obstacles.Cell cell : vehicle.occupiedCells()) {
             int row = cell.row();
             int column = cell.column();
             if (isOutside(level, row, column)) {
-                if (isAllowedExitCell(level, vehicle, targetAtExit, row, column)) {
+                if (isAllowedExitCell(level, vehicle, goal, targetAtExit, row, column)) {
                     continue;
                 }
                 throw new IllegalArgumentException("Saved vehicle is outside the board.");
@@ -67,6 +68,7 @@ final class SavedVehicleValidator {
     private static boolean isAllowedExitCell(
             Level level,
             Vehicle vehicle,
+            TargetGoal goal,
             boolean targetAtExit,
             int row,
             int column
@@ -74,21 +76,6 @@ final class SavedVehicleValidator {
         if (!targetAtExit || !vehicle.target()) {
             return false;
         }
-        TargetGoal goal = level.targetGoal(vehicle.targetOwner());
-        return goal.exitSide() == ExitSide.RIGHT
-                && row == goal.exitCoordinate().rowIndex(level.rowCount())
-                && column == level.columnCount();
-    }
-
-    private static boolean isAtExit(Level level, Vehicle vehicle) {
-        TargetGoal goal = level.targetGoal(vehicle.targetOwner());
-        if (vehicle.row() != goal.exitCoordinate().rowIndex(level.rowCount())) {
-            return false;
-        }
-        return switch (goal.exitSide()) {
-            case RIGHT -> vehicle.column() + vehicle.length() - 1 >= level.columnCount();
-            case LEFT -> vehicle.column() == 0;
-            case TOP, BOTTOM -> false;
-        };
+        return goal.isExitCell(row, column, level.rowCount(), level.columnCount());
     }
 }

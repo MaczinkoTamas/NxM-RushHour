@@ -27,11 +27,12 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class LevelLoader {
     private static final String LEVELS_RESOURCE = "/levels.xml";
-    private static final Logger LOGGER = Logger.getLogger(LevelLoader.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(LevelLoader.class);
 
     private LevelLoader() {
     }
@@ -44,12 +45,12 @@ public final class LevelLoader {
         }
         try (InputStream input = LevelLoader.class.getResourceAsStream(LEVELS_RESOURCE)) {
             if (input == null) {
-                LOGGER.warning("Level resource not found; loading built-in default levels.");
+                LOGGER.warn("Level resource not found; loading built-in default levels.");
                 return DefaultLevels.create();
             }
             try {
                 List<Level> levels = loadLevels(input);
-                LOGGER.info(() -> "Loaded " + levels.size() + " levels from " + LEVELS_RESOURCE);
+                LOGGER.info("Loaded " + levels.size() + " levels from " + LEVELS_RESOURCE);
                 return levels;
             } catch (IOException exception) {
                 return useDefaultLevels(exception);
@@ -66,7 +67,7 @@ public final class LevelLoader {
     private static List<Level> loadLevelsOrDefault(Path file) {
         try (InputStream input = Files.newInputStream(file)) {
             List<Level> levels = loadLevels(input);
-            LOGGER.info(() -> "Loaded " + levels.size() + " levels from " + file);
+            LOGGER.info("Loaded " + levels.size() + " levels from " + file);
             return levels;
         } catch (IOException exception) {
             return useDefaultLevels(exception);
@@ -74,8 +75,7 @@ public final class LevelLoader {
     }
 
     private static List<Level> useDefaultLevels(IOException cause) {
-        LOGGER.log(java.util.logging.Level.WARNING,
-                "Could not load level file; loading built-in default levels.", cause);
+        LOGGER.warn("Could not load level file; loading built-in default levels.", cause);
         return DefaultLevels.create();
     }
 
@@ -84,7 +84,7 @@ public final class LevelLoader {
                 .filter(candidate -> candidate.id() == levelId)
                 .findFirst()
                 .orElseThrow(() -> new IOException("Level not found: " + levelId));
-        LOGGER.info(() -> "Selected level " + level.id() + ": " + level.name());
+        LOGGER.info("Selected level " + level.id() + ": " + level.name());
         return level;
     }
 
@@ -151,12 +151,12 @@ public final class LevelLoader {
             }
             return List.copyOf(levels);
         } catch (IOException exception) {
-            LOGGER.log(java.util.logging.Level.SEVERE, "Could not read level XML", exception);
+            LOGGER.error("Could not read level XML", exception);
             throw exception;
         } catch (ParserConfigurationException | SAXException | IllegalArgumentException exception) {
             IOException ioException = new IOException(
                     "Could not read level XML: " + exception.getMessage(), exception);
-            LOGGER.log(java.util.logging.Level.SEVERE, ioException.getMessage(), ioException);
+            LOGGER.error("{}", ioException.getMessage(), ioException);
             throw ioException;
         }
     }

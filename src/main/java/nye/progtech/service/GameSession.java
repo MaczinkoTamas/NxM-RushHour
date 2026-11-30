@@ -19,10 +19,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class GameSession {
-    private static final Logger LOGGER = Logger.getLogger(GameSession.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(GameSession.class);
 
     private final Level level;
     private final Deque<Move> history = new ArrayDeque<>();
@@ -92,21 +93,24 @@ public final class GameSession {
     }
 
     public boolean targetReached(TargetOwner owner) {
-        return isAtExit(vehicles.get(findVehicleIndex(level.targetGoal(owner).vehicleId())));
+        TargetGoal goal = level.targetGoal(owner);
+        Vehicle vehicle = vehicles.get(findVehicleIndex(goal.vehicleId()));
+        return goal.isAtExit(vehicle, level.rowCount(), level.columnCount());
     }
 
     public boolean canUndo() {
-        return !history.isEmpty();
+        return !isWon() && !history.isEmpty();
     }
 
     public int undoableSteps() {
-        return history.size();
+        return isWon() ? 0 : history.size();
     }
 
     public List<LegalMove> legalMoves(String vehicleId) {
         int vehicleIndex = findVehicleIndex(vehicleId);
         Vehicle vehicle = vehicles.get(vehicleIndex);
-        if (!active || isWon() || (vehicle.target() && isAtExit(vehicle))) {
+        if (!active || isWon() || (vehicle.target() && targetGoal(vehicle)
+                .isAtExit(vehicle, level.rowCount(), level.columnCount()))) {
             return List.of();
         }
         List<LegalMove> legalMoves = new ArrayList<>();
@@ -141,7 +145,8 @@ public final class GameSession {
             return reject(exception.getMessage());
         }
         Vehicle vehicle = vehicles.get(vehicleIndex);
-        if (vehicle.target() && isAtExit(vehicle)) {
+        if (vehicle.target() && targetGoal(vehicle)
+                .isAtExit(vehicle, level.rowCount(), level.columnCount())) {
             return reject("Ez a céljármű már elérte a kijáratát.");
         }
         if (direction == null) {
@@ -166,7 +171,9 @@ public final class GameSession {
             plannedHistory.add(new Move(vehicle.id(), vehicle.row(), vehicle.column()));
             Vehicle movedVehicle = movedTo(vehicle, row, column);
             plannedVehicles.set(vehicleIndex, movedVehicle);
-            if (movedVehicle.target() && isAtExit(movedVehicle) && step < distance - 1) {
+            if (movedVehicle.target() && targetGoal(movedVehicle)
+                    .isAtExit(movedVehicle, level.rowCount(), level.columnCount())
+                    && step < distance - 1) {
                 return reject("A kért lépés túlnyúlna a cél kijáratán.");
             }
         }
@@ -179,12 +186,12 @@ public final class GameSession {
         winner = findWinner();
         if (isWon()) {
             TargetOwner currentWinner = winner;
-            LOGGER.info(() -> "A játék győztese: " + currentWinner + " (" + level.name() + ")");
+            LOGGER.info("A játék győztese: " + currentWinner + " (" + level.name() + ")");
             return new MoveResult(true, distance,
                     currentWinner == TargetOwner.HUMAN ? "Az emberi játékos nyert."
                             : "Az AI nyert.");
         }
-        LOGGER.info(() -> "Járműmozgatás: " + vehicleId + ", " + direction
+        LOGGER.info("Járműmozgatás: " + vehicleId + ", " + direction
                 + ", lépések: " + distance);
         return new MoveResult(true, distance, distance + " lépés sikeresen megtéve.");
     }
@@ -203,14 +210,19 @@ public final class GameSession {
             return reject(exception.getMessage());
         }
         Vehicle vehicle = vehicles.get(vehicleIndex);
+        TargetGoal goal = vehicle.target()
+                ? level.targetGoal(vehicle.targetOwner()) : null;
+        if (goal != null && goal.exitSide() == ExitSide.LEFT
+                && coordinate.equals(goal.exitCoordinate())
+                && vehicle.row() == goal.exitCoordinate().rowIndex(level.rowCount())) {
+            return moveSteps(vehicleId, Direction.LEFT, vehicle.column() + 1);
+        }
         int targetRow;
         int targetColumn;
         try {
             targetRow = coordinate.rowIndex(level.rowCount());
             targetColumn = coordinate.columnIndex(level.columnCount());
         } catch (IllegalArgumentException exception) {
-            TargetGoal goal = vehicle.target()
-                    ? level.targetGoal(vehicle.targetOwner()) : null;
             if (goal != null && goal.exitSide() == ExitSide.RIGHT
                     && coordinate.equals(goal.exitCoordinate())) {
                 int distanceToExit = Math.max(1,
@@ -237,6 +249,9 @@ public final class GameSession {
     }
 
     public void undo(int moveCount) {
+        if (isWon()) {
+            throw new IllegalStateException("A completed game cannot be undone.");
+        }
         if (moveCount < 1) {
             throw new IllegalArgumentException("A visszavonandó lépések száma legalább 1 legyen.");
         }
@@ -253,7 +268,7 @@ public final class GameSession {
             totalSteps--;
         }
         winner = findWinner();
-        LOGGER.info(() -> moveCount + " lépés visszavonva.");
+        LOGGER.info(moveCount + " lépés visszavonva.");
     }
 
     public GameSave save(String name) {
@@ -261,13 +276,13 @@ public final class GameSession {
                 .map(vehicle -> new GameSave.VehiclePosition(
                         vehicle.id(), vehicle.row(), vehicle.column()))
                 .toList();
-        LOGGER.info(() -> "Játékállás mentésre előkészítve: " + name);
+        LOGGER.info("Játékállás mentésre előkészítve: " + name);
         return new GameSave(name, level.id(), steps(), positions);
     }
 
     public void leaveLevel() {
         active = false;
-        LOGGER.info(() -> "Pálya elhagyva: " + level.name());
+        LOGGER.info("Pálya elhagyva: " + level.name());
     }
 
     private String movementProblem(
@@ -288,13 +303,13 @@ public final class GameSession {
         for (Obstacles.Cell occupiedCell : vehicle.occupiedCellsAt(row, column)) {
             int occupiedRow = occupiedCell.row();
             int occupiedColumn = occupiedCell.column();
-            if (occupiedRow < 0 || occupiedColumn < 0) {
+            if (occupiedRow < 0 || occupiedRow >= level.rowCount()) {
                 return "A mozgás kilépne a pálya szélén.";
             }
-            if (occupiedRow >= level.rowCount() || occupiedColumn >= level.columnCount()) {
+            if (occupiedColumn < 0 || occupiedColumn >= level.columnCount()) {
                 if (targetLeavingThroughExit
-                        && occupiedRow == goal.exitCoordinate().rowIndex(level.rowCount())
-                        && occupiedColumn == goal.exitCoordinate().columnIndex()) {
+                        && goal.isExitCell(occupiedRow, occupiedColumn,
+                                level.rowCount(), level.columnCount())) {
                     continue;
                 }
                 return "A mozgás kilépne a pálya szélén, nem a kijáraton keresztül.";
@@ -319,25 +334,15 @@ public final class GameSession {
         return null;
     }
 
-    private boolean isAtExit(Vehicle vehicle) {
-        if (!vehicle.target()) {
-            return false;
-        }
-        TargetGoal goal = level.targetGoal(vehicle.targetOwner());
-        if (vehicle.row() != goal.exitCoordinate().rowIndex(level.rowCount())) {
-            return false;
-        }
-        return switch (goal.exitSide()) {
-            case RIGHT -> vehicle.column() + vehicle.length() - 1 >= level.columnCount();
-            case LEFT -> vehicle.column() == 0;
-            case TOP, BOTTOM -> false;
-        };
+    private TargetGoal targetGoal(Vehicle vehicle) {
+        return level.targetGoal(vehicle.targetOwner());
     }
 
     private TargetOwner findWinner() {
         for (TargetOwner owner : List.of(TargetOwner.HUMAN, TargetOwner.AI)) {
-            Vehicle target = level.targetFor(owner);
-            if (isAtExit(vehicles.get(findVehicleIndex(target.id())))) {
+            TargetGoal goal = level.targetGoal(owner);
+            Vehicle target = vehicles.get(findVehicleIndex(goal.vehicleId()));
+            if (goal.isAtExit(target, level.rowCount(), level.columnCount())) {
                 return owner;
             }
         }
@@ -371,7 +376,7 @@ public final class GameSession {
     }
 
     private MoveResult reject(String message) {
-        LOGGER.log(java.util.logging.Level.WARNING, message);
+        LOGGER.warn("{}", message);
         return new MoveResult(false, 0, message);
     }
 

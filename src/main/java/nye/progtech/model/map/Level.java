@@ -90,7 +90,7 @@ public record Level(
         for (Obstacles.Cell cell : vehicle.occupiedCells()) {
             int row = cell.row();
             int column = cell.column();
-            if (row >= rowCount || column >= columnCount) {
+            if (row < 0 || column < 0 || row >= rowCount || column >= columnCount) {
                 throw new IllegalArgumentException("Vehicle extends beyond the board: " + vehicle.id());
             }
             if (!occupiedCells.add(cell)) {

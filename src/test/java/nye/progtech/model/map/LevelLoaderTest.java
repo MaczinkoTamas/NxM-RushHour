@@ -193,8 +193,9 @@ class LevelLoaderTest {
         assertEquals(TargetOwner.HUMAN, humanSession.winner());
 
         GameSession aiSession = new GameSession(easyLevel);
+        Vehicle aiTarget = easyLevel.targetFor(TargetOwner.AI);
         assertTrue(aiSession.moveSteps("BB", Direction.LEFT,
-                easyLevel.columnCount() - 2).successful());
+                aiTarget.column() + 1).successful());
         assertEquals(TargetOwner.AI, aiSession.winner());
     }
 

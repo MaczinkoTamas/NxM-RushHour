@@ -29,16 +29,18 @@ class GameSessionUndoTest {
 
     // A győzelmet okozó lépések visszavonása a pályát újra aktívvá és megoldatlanná teszi.
     @Test
-    void undoingWinningMoveRestoresActiveUnwonState() {
+    void cannotUndoAfterWinning() {
         GameSession session = new GameSession(LevelTestFixtures.openLevel());
         session.moveSteps("RR", Direction.RIGHT, 5);
         assertTrue(session.isWon());
         assertEquals(TargetOwner.HUMAN, session.winner());
 
-        session.undo(5);
+        assertFalse(session.canUndo());
+        assertEquals(0, session.undoableSteps());
+        assertThrows(IllegalStateException.class, () -> session.undo(5));
 
-        assertFalse(session.isWon());
+        assertTrue(session.isWon());
         assertTrue(session.isActive());
-        assertEquals(0, session.steps());
+        assertEquals(5, session.steps());
     }
 }

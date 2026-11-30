@@ -18,7 +18,9 @@ public record Vehicle(
             throw new IllegalArgumentException("Vehicle ID must not be blank");
         }
         Objects.requireNonNull(color, "color");
-        if (row < 0 || column < 0) {
+        boolean atLeftExit = column == -1 && orientation == Orientation.HORIZONTAL
+                && targetOwner != null;
+        if (row < 0 || column < 0 && !atLeftExit) {
             throw new IllegalArgumentException("Vehicle coordinates must not be negative");
         }
         if (length < 2) {
