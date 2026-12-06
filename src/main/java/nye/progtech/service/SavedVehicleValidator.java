@@ -9,12 +9,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** A betöltött mentés járműpozícióinak érvényességét ellenőrzi. */
+// A betöltött mentés járműpozícióinak érvényességét ellenőrzi.
 final class SavedVehicleValidator {
     private SavedVehicleValidator() {
     }
 
-    /** Kizárja a pályán kívüli, egymást fedő vagy akadályra kerülő járműveket. */
+    // Kizárja a pályán kívüli, egymást fedő vagy akadályra kerülő járműveket.
     static void validate(Level level, List<Vehicle> vehicles) {
         Set<Obstacles.Cell> occupiedCells = new HashSet<>();
         for (Vehicle vehicle : vehicles) {
@@ -23,7 +23,7 @@ final class SavedVehicleValidator {
         }
     }
 
-    /** A céljárműnek a saját kijáratának sorában kell maradnia. */
+    // A céljárműnek a saját kijáratának sorában kell maradnia.
     private static void validateTargetRow(Level level, Vehicle vehicle) {
         if (vehicle.target()
                 && vehicle.row() != level.targetGoal(vehicle.targetOwner())
@@ -33,7 +33,7 @@ final class SavedVehicleValidator {
         }
     }
 
-    /** Ellenőrzi a jármű minden mezőjét, és felveszi a foglaltsági halmazba. */
+    // Ellenőrzi a jármű minden mezőjét, és felveszi a foglaltsági halmazba.
     private static void addVehicleCells(
             Level level,
             Vehicle vehicle,
@@ -64,7 +64,7 @@ final class SavedVehicleValidator {
                 || row >= level.rowCount() || column >= level.columnCount();
     }
 
-    /** A jobb oldali kijáraton csak a céljármű legkülső mezője lóghat túl. */
+    // A jobb oldali kijáraton csak a céljármű legkülső mezője lóghat túl.
     private static boolean isAllowedExitCell(
             Level level,
             Vehicle vehicle,

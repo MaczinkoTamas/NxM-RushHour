@@ -8,7 +8,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 
-/** A játékosranglista konzolos megjelenítését és a győzelmek mentését kezeli. */
+// A játékosranglista konzolos megjelenítését és a győzelmek mentését kezeli.
 final class PlayerRankingConsole {
     private final PrintStream output;
     private final PlayerWinRepository repository;
@@ -18,7 +18,7 @@ final class PlayerRankingConsole {
         this.repository = Objects.requireNonNull(repository, "repository");
     }
 
-    /** Elment egy győzelmet; adatbázishibánál hibaüzenetet ír ki. */
+    // Elment egy győzelmet; adatbázishibánál hibaüzenetet ír ki.
     boolean recordWin(String playerName) {
         try {
             repository.recordWin(playerName);
@@ -29,7 +29,7 @@ final class PlayerRankingConsole {
         }
     }
 
-    /** Kiírja a rangsort a repository által meghatározott sorrendben. */
+    // Kiírja a rangsort a repository által meghatározott sorrendben.
     void showRanking() {
         output.println("Játékos ranglista:");
         try {

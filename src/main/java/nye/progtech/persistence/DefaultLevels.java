@@ -13,7 +13,15 @@ import nye.progtech.model.map.VehicleColor;
 import java.util.ArrayList;
 import java.util.List;
 
+// A LevelLoader tartalék-pályái: ha a levels.xml nem található vagy
+// hibás, a játék ezekkel a programozottan generált, mindig érvényes
+// pályákkal is el tud indulni. Nehézségenként egyetlen, minimális
+// tesztpályát készít (nem a teljes 6+6+6 pályás készletet).
+
 final class DefaultLevels {
+
+    // A nem cél-járművek azonosítói a generálás sorrendjében; a szín a
+    // marker betűből (VehicleColor.fromMarker) származik.
     private static final String[] VEHICLE_IDS = {
         "BB", "GG", "YY", "OO", "PP", "CC", "WW", "KK", "MM", "TT", "NN", "SS", "DD",
         "EE", "FF", "HH", "JJ"
@@ -22,6 +30,7 @@ final class DefaultLevels {
     private DefaultLevels() {
     }
 
+    // Létrehozza a nehézségenként egyetlen alapértelmezett pályát.
     static List<Level> create() {
         List<Level> levels = new ArrayList<>();
         int id = 1;
@@ -31,6 +40,8 @@ final class DefaultLevels {
         return List.copyOf(levels);
     }
 
+    // Egyetlen pálya generálása a megadott nehézséghez: a tábla mérete,
+    // a céljárművek száma és a nehézség által előírt járműszám szerint.
     private static Level createLevel(int id, Difficulty difficulty) {
         int rowCount = switch (difficulty) {
             case EASY -> 6;
@@ -38,11 +49,15 @@ final class DefaultLevels {
             case HARD -> 10;
         };
         int columnCount = rowCount;
+        // A kijárat a jobb oldalon, a 4. rangon van; a koordináta
+        // oszlopindexe a táblán kívüli oszlopot jelenti.
         GridCoordinate exit = new GridCoordinate(columnCount, 4);
         int targetRow = exit.rowIndex(rowCount);
         List<Vehicle> vehicles = new ArrayList<>();
+        // Az emberi céljármű a kijárat sorában, a bal széltől indul.
         vehicles.add(new Vehicle("RR", VehicleColor.RED, targetRow, 0, 2,
                 Orientation.HORIZONTAL, TargetOwner.HUMAN));
+        // Az AI céljármű a felső sorban, a jobb széltől indul.
         int aiTargetRow = 0;
         vehicles.add(new Vehicle("BB", aiTargetRow, columnCount - 2, 2,
                 Orientation.HORIZONTAL, TargetOwner.AI));
@@ -65,17 +80,20 @@ final class DefaultLevels {
         }
 
         List<Obstacles.Cell> obstacleCells = new ArrayList<>();
-        // Akadályok csak a nehéz alapértelmezett pályára kerülnek.
-        if (difficulty == Difficulty.HARD) {
-            for (int row = 0; row < rowCount && obstacleCells.size() < 10; row++) {
-                if (row == targetRow || row == aiTargetRow) {
-                    continue;
-                }
-                for (int column = 0; column < columnCount && obstacleCells.size() < 10; column++) {
-                    Obstacles.Cell cell = new Obstacles.Cell(row, column);
-                    if (!isOccupied(vehicles, row, column)) {
-                        obstacleCells.add(cell);
-                    }
+        // A nehézséggel arányosan egyre több akadály kerül a pályára.
+        int obstacleLimit = switch (difficulty) {
+            case EASY -> 2;
+            case MEDIUM -> 5;
+            case HARD -> 10;
+        };
+        for (int row = 0; row < rowCount && obstacleCells.size() < obstacleLimit; row++) {
+            if (row == targetRow || row == aiTargetRow) {
+                continue;
+            }
+            for (int column = 0; column < columnCount && obstacleCells.size() < obstacleLimit; column++) {
+                Obstacles.Cell cell = new Obstacles.Cell(row, column);
+                if (!isOccupied(vehicles, row, column)) {
+                    obstacleCells.add(cell);
                 }
             }
         }

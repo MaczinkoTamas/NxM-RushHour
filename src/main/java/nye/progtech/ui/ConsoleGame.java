@@ -9,7 +9,6 @@ import nye.progtech.persistence.highscore.HighScoreStore;
 import nye.progtech.persistence.ranking.JdbcPlayerWinRepository;
 import nye.progtech.persistence.ranking.PlayerWinRepository;
 import nye.progtech.service.GameSession;
-import nye.progtech.service.GameTurnManager;
 import nye.progtech.service.RandomAiPlayer;
 
 import java.io.IOException;
@@ -19,18 +18,32 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Scanner;
 
+// Az alkalmazás composition root-ja és a fő ciklus: a konzolos felületet
+// itt kapcsoljuk össze a perzisztenciával (mentések, ranglista, highscore,
+// játékosgyőzelmek) és a játéklogikával (GameSession, LevelRunner).
+// A run() a főmenü loopja; a pálya lejátszását a LevelRunner végzi.
+//
+// A függőségek injektálhatók a csomagprivát konstruktoron keresztül,
+// így a ConsoleGameTest a GameSaveStore/HighScoreStore/RandomAiPlayer/
+// PlayerWinRepository mock-olásával teljesen vezérelhető.
+
 public final class ConsoleGame {
+    // A "vissza" parancs karaktere a menükben.
     private static final String BACK_COMMAND = "b";
 
     private final Scanner input;
     private final PrintStream output;
     private final GameSaveStore saveStore;
     private final CampaignHighScore campaignHighScore;
-    private final RandomAiPlayer aiPlayer;
     private final PlayerRankingConsole playerRankingConsole;
+    // A pálya lejátszását vezénylő collaborator (körök, parancsok, győzelem).
+    private final LevelRunner levelRunner;
     private final List<Level> levels;
+    // A főmenü állapota: a beállítások menüben módosított GameSettings itt él.
     private MainMenu mainMenu;
 
+    // A "valódi" konstruktor: a saveFile mellé rendereli a highscore- és
+    // a játékosgyőzelmi adatbázis útvonalait, és a RandomAiPlayer-t.
     public ConsoleGame(
             Scanner input,
             PrintStream output,
@@ -43,6 +56,7 @@ public final class ConsoleGame {
                 levels);
     }
 
+    // A tesztelhető konstruktor: minden külső függőség injektálható.
     ConsoleGame(
             Scanner input,
             PrintStream output,
@@ -58,12 +72,16 @@ public final class ConsoleGame {
         this.campaignHighScore = new CampaignHighScore(output,
                 Objects.requireNonNull(highScoreStore, "highScoreStore"));
         this.mainMenu = new MainMenu();
-        this.aiPlayer = Objects.requireNonNull(aiPlayer, "aiPlayer");
         this.playerRankingConsole = new PlayerRankingConsole(
                 output, Objects.requireNonNull(playerWinRepository, "playerWinRepository"));
+        this.levelRunner = new LevelRunner(input, output, saveStore,
+                Objects.requireNonNull(aiPlayer, "aiPlayer"), playerRankingConsole);
         this.levels = List.copyOf(Objects.requireNonNull(levels, "levels"));
     }
 
+    // A főmenü loopja: a menüpontokat sorban kiírja, a választást a
+    // readLine()-nal olvassa be, és a megfelelő privát metódusba delegál.
+    // Az "5" (Exit) vagy a bemenet elfogyása (EOF) zárja a ciklust.
     public void run() throws IOException {
         output.println("Üdvözöljük a NxM-RushHour játékban!");
         output.println();
@@ -83,6 +101,7 @@ public final class ConsoleGame {
         output.println("Viszlát!");
     }
 
+    // A főmenü szövegének kiírása a sorszámokkal.
     private void printMainMenu() {
         output.println();
         output.println(mainMenu.title());
@@ -92,6 +111,8 @@ public final class ConsoleGame {
         printPrompt("Választás (szám + Enter): ");
     }
 
+    // A pályaválasztó: először a nehézséget kérdezi, majd a kiválasztott
+    // nehézséghez tartozó pályákat listázza. A "b" a főmenübe visz vissza.
     private void openPlayMenu() throws IOException {
         PlayMenu playMenu = mainMenu.openPlayMenu(levels);
         while (input.hasNextLine()) {
@@ -111,6 +132,7 @@ public final class ConsoleGame {
         }
     }
 
+    // A nehézségi szintek listázása a PlayMenu difficulties() listájából.
     private void printDifficulties(PlayMenu playMenu) {
         output.println("Nehézségi szint:");
         for (int index = 0; index < playMenu.difficulties().size(); index++) {
@@ -121,6 +143,7 @@ public final class ConsoleGame {
         printPrompt("Választás (szám + Enter): ");
     }
 
+    // A sorszámból Difficulty-t származtat; hibás bemenetre null-t ad.
     private Difficulty parseDifficulty(String choice) {
         try {
             int index = Integer.parseInt(choice) - 1;
@@ -130,7 +153,7 @@ public final class ConsoleGame {
         }
     }
 
-    /** Megmutatja a pályákat, bekéri a választást, majd elindítja a játékot. */
+    // Megmutatja a pályákat, bekéri a választást, majd elindítja a játékot.
     private void chooseLevel(PlayMenu playMenu) throws IOException {
         while (input.hasNextLine()) {
             printLevels(playMenu);
@@ -146,7 +169,9 @@ public final class ConsoleGame {
                 }
                 Level level = playMenu.difficultyLevels().get(index);
                 String playerName = askPlayerName();
-                GameSession session = playLevel(new GameSession(level), playerName);
+                GameSession session = levelRunner.play(new GameSession(level),
+                        playerName, mainMenu.settings());
+                // A campaign highscore-t csak emberi győzelemkor frissítjük.
                 if (session.winner() == TargetOwner.HUMAN) {
                     campaignHighScore.registerCompletedLevel(session, playerName);
                 }
@@ -156,6 +181,7 @@ public final class ConsoleGame {
         }
     }
 
+    // A kiválasztott nehézséghez tartozó pályák listázása sorszámokkal.
     private void printLevels(PlayMenu playMenu) {
         output.println();
         output.println(playMenu.selectedDifficulty().displayName() + " pályái:");
@@ -168,6 +194,9 @@ public final class ConsoleGame {
         printPrompt("Pálya kiválasztása (szám + Enter): ");
     }
 
+    // A beállítások menü: nehézség és játékmód váltása. A változtatások
+    // a mainMenu.withSettings() úton keresztül érvényesülnek, így a
+    // playLevel() mindig az aktuális beállításokkal indul.
     private void openSettingsMenu() throws IOException {
         SettingsMenu settingsMenu = mainMenu.openSettingsMenu(levels);
         while (input.hasNextLine()) {
@@ -205,6 +234,7 @@ public final class ConsoleGame {
         }
     }
 
+    // A kiválasztott nehézséghez tartozó pályák listázása a beállításokban.
     private void printSettingsLevels(SettingsMenu settingsMenu) {
         output.println(settingsMenu.selectedDifficulty().displayName() + " pályái:");
         for (int index = 0; index < settingsMenu.levelNames().size(); index++) {
@@ -212,6 +242,8 @@ public final class ConsoleGame {
         }
     }
 
+    // A mentések listázása és betöltése: a kiválasztott mentéshez tartozó
+    // GameSession-t a GameSaveStore.loadSession() állítja vissza.
     private void loadSavedGame() throws IOException {
         List<GameSave> saves = saveStore.loadAll();
         if (saves.isEmpty()) {
@@ -238,8 +270,10 @@ public final class ConsoleGame {
                 return;
             }
             String playerName = askPlayerName();
-            GameSession session = playLevel(
-                    saveStore.loadSession(saves.get(index).name()), playerName);
+            GameSession session = levelRunner.play(
+                    saveStore.loadSession(saves.get(index).name()), playerName,
+                    mainMenu.settings());
+            // A campaign highscore-t itt is csak emberi győzelemkor frissítjük.
             if (session.winner() == TargetOwner.HUMAN) {
                 campaignHighScore.registerCompletedLevel(session, playerName);
             }
@@ -248,7 +282,7 @@ public final class ConsoleGame {
         }
     }
 
-    /** Nevet kér a játékhoz; üres válasz esetén alapértelmezett nevet használ. */
+    // Nevet kér a játékhoz; üres válasz esetén alapértelmezett nevet használ.
     private String askPlayerName() {
         while (input.hasNextLine()) {
             output.print("J\u00E1t\u00E9kos neve (legfeljebb 255 karakter): ");
@@ -265,113 +299,21 @@ public final class ConsoleGame {
         return "J\u00E1t\u00E9kos";
     }
 
-    /** Megjeleníti az adatbázisban tárolt játékosokat győzelmeik száma szerint. */
+    // Megjeleníti az adatbázisban tárolt játékosokat győzelmeik száma szerint.
     private void showRanking() {
         playerRankingConsole.showRanking();
     }
 
-    /** Jelzi az adatbázishibát, de nem szakítja meg a már befejezett játékot. */
-    private boolean recordPlayerWin(String playerName) {
-        return playerRankingConsole.recordWin(playerName);
-    }
-
-    /** Lefuttatja a játékot, és az első győzelemkor elmenti az eredményt. */
-    private GameSession playLevel(GameSession session, String playerName) throws IOException {
-        GameTurnManager turnManager = new GameTurnManager(
-                mainMenu.settings(), aiPlayer);
-        GameCommandHandler commandHandler = new GameCommandHandler(
-                output, saveStore, mainMenu.settings());
-        GameLevelState state = new GameLevelState(playerName);
-        state.winRecorded = recordWinIfNeeded(session, playerName, state.winRecorded);
-        while (session.isActive() && input.hasNextLine()) {
-            processTurn(session, turnManager, commandHandler, state);
-            renderBoardAndStatus(session, state);
-        }
-        return session;
-    }
-
-    private void processTurn(GameSession session, GameTurnManager turnManager,
-            GameCommandHandler commandHandler, GameLevelState state) throws IOException {
-        output.println(turnManager.currentPlayerLabel() + " következik.");
-        printPrompt(gamePrompt(turnManager.currentPlayerLabel()));
-        int stepsBeforeCommand = session.steps();
-        commandHandler.handle(session, readLine().trim());
-        state.winRecorded = recordWinIfNeeded(session, state.playerName, state.winRecorded);
-        var aiMove = turnManager.completeHumanTurn(
-                session, session.steps() > stepsBeforeCommand);
-        if (aiMove.isPresent()) {
-            printAiMove(aiMove.orElseThrow());
-            state.winRecorded = recordWinIfNeeded(session, state.playerName, state.winRecorded);
-        }
-        if (!session.isWon()) {
-            state.winAnnounced = false;
-        }
-    }
-
-    private void renderBoardAndStatus(GameSession session, GameLevelState state) {
-        BoardRenderer.print(session, output);
-        if (session.isWon()) {
-            announceWin(session, state);
-            output.println("A pályaválasztóhoz: next; lépések visszavonása: undo; kilépés: b.");
-        } else {
-            output.println("Írd be: help — irányítás és parancsok");
-        }
-    }
-
-    private void announceWin(GameSession session, GameLevelState state) {
-        if (!state.winAnnounced) {
-            output.println(session.winner() == TargetOwner.HUMAN
-                    ? "Gratulálok, megoldottad a pályát!"
-                    : "Az AI nyerte a játékot.");
-            state.winAnnounced = true;
-        }
-    }
-
-    // Egy játékkör állapotát követő segítő osztály.
-    private static class GameLevelState {
-        String playerName;
-        boolean winAnnounced = false;
-        boolean winRecorded = false;
-
-        GameLevelState(String playerName) {
-            this.playerName = playerName;
-        }
-    }
-
-    /** Egyszer rögzíti a győzelmet, és jelzi, hogy ez már megtörtént-e. */
-    private boolean recordWinIfNeeded(
-            GameSession session,
-            String playerName,
-            boolean winAlreadyRecorded
-    ) {
-        if (!session.isWon() || session.winner() != TargetOwner.HUMAN
-                || winAlreadyRecorded) {
-            return winAlreadyRecorded;
-        }
-        if (recordPlayerWin(playerName)) {
-            output.println("Győzelem rögzítve: " + playerName);
-        }
-        return true;
-    }
-
-    private void printAiMove(RandomAiPlayer.AiMove aiMove) {
-        output.println("AI-lépés (" + aiMove.move().vehicleId() + " "
-                + aiMove.move().direction() + "): " + aiMove.result().message());
-    }
-
-    private String gamePrompt(String currentPlayer) {
-        return "Parancs (" + currentPlayer + " / help / Enter): ";
-    }
-
+    // A prompt kiírása azonnali flush-sal, hogy a bekérés előtt megjelenjen.
     private void printPrompt(String prompt) {
         output.print(prompt);
         output.flush();
     }
 
+    // A bemeneti sor beolvasása és a vissza-visszaírás a konzolra.
     private String readLine() {
         String line = input.nextLine();
         output.println();
         return line;
     }
-
 }

@@ -6,8 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+// A GameMode enum egységtesztjei.
+
 class GameModeTest {
-    // A teszt a módneveket és a botot jelző beállítás értékét vizsgálja, nem a botlépéseket.
+
+    //Teszteli, hogy mindkét játékmód helyes magyar nevet ad vissza, és az includesBot()
+    //helyesen azonosítja a botos módot.
+
     @Test
     void displaysModeNamesAndIdentifiesBotMode() {
         assertEquals("Egyszemélyes", GameMode.SINGLE_PLAYER.displayName());

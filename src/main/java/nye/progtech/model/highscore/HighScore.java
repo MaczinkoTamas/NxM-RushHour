@@ -4,8 +4,12 @@ import nye.progtech.model.mainmenu.settings.Difficulty;
 
 import java.util.Objects;
 
-// Egy érvényes rekord nehézségi szintet, játékosnevet és nem negatív pontszámot tartalmaz.
+//Egy játékos által elért high score rekordot tároló immutable értékobjektum.
+
 public record HighScore(Difficulty difficulty, String playerName, int score) {
+
+    //A rekord validálja a mezőket.
+
     public HighScore {
         Objects.requireNonNull(difficulty, "difficulty");
         if (playerName == null || playerName.isBlank()) {

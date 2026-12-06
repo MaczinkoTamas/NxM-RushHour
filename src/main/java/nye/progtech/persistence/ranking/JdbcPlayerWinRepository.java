@@ -1,6 +1,7 @@
 package nye.progtech.persistence.ranking;
 
 import nye.progtech.model.ranking.PlayerWins;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,10 +16,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+// A játékosgyőzelmeket tároló beágyazott H2-adatbázis-implementáció.
+// A névillesztést a kis- és nagybetűktől független player_key végzi,
+// a rangsort a wins csökkenő, majd a név szerinti növekvő sorrend adja.
+
 public final class JdbcPlayerWinRepository implements PlayerWinRepository {
     private final Path databaseFile;
     private final String jdbcUrl;
 
+    // Létrehozza a repót a megadott .mv.db fájlhoz; a szülőkönyvtárat
+    // az open() hívás hozza létre, ha kell.
     public JdbcPlayerWinRepository(Path databaseFile) {
         this.databaseFile = Objects.requireNonNull(databaseFile, "databaseFile")
                 .toAbsolutePath();
@@ -26,6 +33,8 @@ public final class JdbcPlayerWinRepository implements PlayerWinRepository {
         jdbcUrl = "jdbc:h2:file:" + path;
     }
 
+    // Növeli a játékos győzelmi számlálóját; ha még nincs sora, beszúr egy újat.
+    // A név trim-elés után legfeljebb 255 karakter lehet.
     @Override
     public void recordWin(String playerName) throws SQLException {
         if (playerName == null || playerName.isBlank()) {
@@ -57,6 +66,7 @@ public final class JdbcPlayerWinRepository implements PlayerWinRepository {
         }
     }
 
+    // A győzelmek csökkenő, a nevek növekvő sorrendjében adja a rangsort.
     @Override
     public List<PlayerWins> ranking() throws SQLException {
         List<PlayerWins> result = new ArrayList<>();
@@ -71,6 +81,9 @@ public final class JdbcPlayerWinRepository implements PlayerWinRepository {
         return List.copyOf(result);
     }
 
+    // Megnyit egy kapcsolatot, létrehozza a szülőkönyvtárat és a táblát,
+    // ha még nem létezik. A player_key az egyedi, kis- és nagybetűtől
+    // független azonosító; a wins oszlop a CHECK korlátozással nem negatív.
     private Connection open() throws SQLException {
         Path parent = databaseFile.getParent();
         if (parent != null) {

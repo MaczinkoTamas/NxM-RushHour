@@ -219,9 +219,13 @@ class LevelLoaderTest {
             assertEquals(difficulty.vehicleCount(), level.vehicles().size());
             int exitColumn = level.exitSide() == ExitSide.LEFT ? 0 : level.columnCount();
             assertEquals(exitColumn, level.exitCoordinate().columnIndex());
-            if (difficulty == Difficulty.HARD) {
-                assertEquals(10, level.obstacles().cells().size());
-            }
+            // A nehézséggel arányosan egyre több akadály: EASY 2, MEDIUM 5, HARD 10.
+            int expectedObstacles = switch (difficulty) {
+                case EASY -> 2;
+                case MEDIUM -> 5;
+                case HARD -> 10;
+            };
+            assertEquals(expectedObstacles, level.obstacles().cells().size());
             assertTrue(level.vehicles().stream().anyMatch(Vehicle::target));
         }
     }

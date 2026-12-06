@@ -5,13 +5,13 @@ import nye.progtech.model.mainmenu.settings.GameSettings;
 import java.util.Objects;
 import java.util.Optional;
 
-/** A játékosok körének sorrendjét és az automatikus ellenfél lépését kezeli. */
+// A játékosok körének sorrendjét és az automatikus ellenfél lépését kezeli.
 public final class GameTurnManager {
     private final GameSettings settings;
-    private final RandomAiPlayer aiPlayer;
+    private final AiPlayer aiPlayer;
     private int humanPlayerNumber = 1;
 
-    public GameTurnManager(GameSettings settings, RandomAiPlayer aiPlayer) {
+    public GameTurnManager(GameSettings settings, AiPlayer aiPlayer) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.aiPlayer = Objects.requireNonNull(aiPlayer, "aiPlayer");
     }
@@ -20,8 +20,8 @@ public final class GameTurnManager {
         return settings.botEnabled() ? "Játékos" : "Játékos " + humanPlayerNumber;
     }
 
-    /** Sikeres emberi lépés után továbblépteti a kört vagy végrehajtja a bot lépését. */
-    public Optional<RandomAiPlayer.AiMove> completeHumanTurn(
+    // Sikeres emberi lépés után továbblépteti a kört vagy végrehajtja a bot lépését.
+    public Optional<AiMove> completeHumanTurn(
             GameSession session,
             boolean humanMoveSucceeded
     ) {

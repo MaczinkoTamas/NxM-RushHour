@@ -1,5 +1,6 @@
 package nye.progtech.model.map;
 
+import nye.progtech.service.AiMove;
 import nye.progtech.service.GameSession;
 import nye.progtech.service.RandomAiPlayer;
 
@@ -26,7 +27,7 @@ class RandomAiPlayerTest {
         GameSession session = new GameSession(LevelTestFixtures.openLevel());
         RandomAiPlayer aiPlayer = new RandomAiPlayer(random);
 
-        Optional<RandomAiPlayer.AiMove> result = aiPlayer.playTurn(session);
+        Optional<AiMove> result = aiPlayer.playTurn(session);
 
         assertTrue(result.isPresent());
         assertEquals("BB", result.orElseThrow().move().vehicleId());

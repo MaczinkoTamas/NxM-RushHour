@@ -4,8 +4,13 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+//A Difficulty enum egységtesztjei.
+
 class DifficultyTest {
-    // A nehézség a járműszámot és a megjelenített nevet határozza meg, nem a tábla méretét.
+
+    //Teszteli, hogy mindhárom nehézség helyes járműszámot és megjelenítendő nevet ad vissza,
+    //és a LEVELS_PER_DIFFICULTY konstans értéke 6.
+
     @Test
     void definesVehicleCountsAndDisplayNames() {
         assertEquals(6, Difficulty.EASY.vehicleCount());

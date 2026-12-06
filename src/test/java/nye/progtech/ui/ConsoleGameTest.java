@@ -20,6 +20,15 @@ import nye.progtech.persistence.GameSaveStore;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+//A ConsoleGame végponttól-végpontig (E2E) tesztjei.
+
+ // A ConsoleGame a composition root: a teljes játékot szimulált
+ // billentyűzettel (Scanner + StringReader) és memóriában rögzített
+ // kimenettel (ByteArrayOutputStream) futtatja. A függőségek
+ // (GameSaveStore, HighScoreStore, RandomAiPlayer, PlayerWinRepository)
+ // mind a @TempDir-be mutatnak, így minden teszt elszigetelt.
+ // A RandomAiPlayer(new Random(0)) determinisztikussá teszi a botlépéseket.
+
 class ConsoleGameTest {
     @TempDir
     Path temporaryDirectory;
@@ -103,8 +112,8 @@ class ConsoleGameTest {
         String output = run("1\n1\n1\nAnna\nhelp\nmove GG D4\nb\n5\n",
                 temporaryDirectory.resolve("controls-saves.xml"));
 
-        assertTrue(output.contains("move <autóazonosító> <célkoordináta>"));
-        assertTrue(output.contains("move RR A5"));
+        assertTrue(output.contains("mozgat <autóazonosító> <célkoordináta>"));
+        assertTrue(output.contains("mozgat RR A5"));
         assertTrue(output.contains("AI-lépés"));
     }
 
@@ -113,7 +122,7 @@ class ConsoleGameTest {
     void settingsUseTheSameMoveCommandSyntaxAsGameplay() throws IOException {
         String output = run("3\nb\n1\n1\n1\nAnna\nhelp\nmove GG D4\nb\n5\n",
                 temporaryDirectory.resolve("alternate-controls-saves.xml"));
-        assertTrue(output.contains("move <autóazonosító> <célkoordináta>"));
+        assertTrue(output.contains("mozgat <autóazonosító> <célkoordináta>"));
         assertTrue(output.contains("AI-lépés"));
     }
 

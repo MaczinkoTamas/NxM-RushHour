@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+// Egy pálya teljes leírása: azonosító, név, táblaméret, a céljármű
+// kijárata, a nehézségi szint, a járművek és az akadályok.
+// A kanonikus konstruktor a létrehozáskor szigorúan validálja a pályát.
+
 public record Level(
         int id,
         String name,
@@ -18,6 +22,7 @@ public record Level(
         List<Vehicle> vehicles,
         Obstacles obstacles
 ) {
+    // Validálja a pálya mezőit, majd a járműveket, a kijáratot és az akadályokat.
     public Level {
         if (id < 1 || rowCount < 1 || columnCount < 1 || columnCount > 26) {
             throw new IllegalArgumentException(
@@ -42,6 +47,9 @@ public record Level(
         validateObstacles(obstacles, rowCount, columnCount, occupiedCells);
     }
 
+    // Ellenőrzi a járműlistát: egyedi azonosítók, legfeljebb egy-egy céljármű
+    // tulajdonosonként, a járművek a táblán belül maradnak és nem fedik egmás.
+    // Visszaadja a járművek által foglalt cellákat az akadályok ellenőrzéséhez.
     private static Set<Obstacles.Cell> validateVehicles(
             List<Vehicle> vehicles,
             int rowCount,
@@ -64,6 +72,8 @@ public record Level(
         return occupiedCells;
     }
 
+    // A céljármű csak vízszintes lehet; tulajdonosonként legfeljebb egy db.
+    // Az emberi cél fix: piros szín, RR azonosító.
     private static void validateTarget(Vehicle vehicle, Set<TargetOwner> targetOwners) {
         if (vehicle.targetOwner() == null) {
             return;
@@ -81,6 +91,8 @@ public record Level(
         }
     }
 
+    // A jármű összes celláját a táblaméreten belül ellenőrzi, és felveszi
+    // a foglalt cellák halmazába — az átfedés itt dob hibát.
     private static void occupyVehicleCells(
             Vehicle vehicle,
             int rowCount,
@@ -100,6 +112,7 @@ public record Level(
         }
     }
 
+    // A kijáratnak a céljármű sorában, vízszintes táblaélen (LEFT/RIGHT) kell lennie.
     private static void validateHumanExit(
             List<Vehicle> vehicles,
             ExitSide exitSide,
@@ -122,6 +135,8 @@ public record Level(
         }
     }
 
+    // Az akadályok a táblán belül kell maradjanak, és nem fedhetnek
+    // járművet vagy másik akadályt.
     private static void validateObstacles(
             Obstacles obstacles,
             int rowCount,
@@ -139,10 +154,13 @@ public record Level(
         }
     }
 
+    // Visszaadja mindkét játékos célját (HUMAN és AI) a level sorrendben.
     public List<TargetGoal> targetGoals() {
         return List.of(targetGoal(TargetOwner.HUMAN), targetGoal(TargetOwner.AI));
     }
 
+    // Az adott tulajdonos célját számolja ki: az emberé a beállított kijáratot
+    // használja, az AI-é a szemközti oldalsó élen, a saját céljárműve sorában.
     public TargetGoal targetGoal(TargetOwner owner) {
         Vehicle target = targetFor(owner);
         ExitSide side = owner == TargetOwner.HUMAN
@@ -154,6 +172,7 @@ public record Level(
         return new TargetGoal(owner, target.id(), side, coordinate);
     }
 
+    // Visszaadja az adott tulajdonoshoz tartozó céljárművet.
     public Vehicle targetFor(TargetOwner owner) {
         return vehicles.stream()
                 .filter(vehicle -> vehicle.targetOwner() == owner)

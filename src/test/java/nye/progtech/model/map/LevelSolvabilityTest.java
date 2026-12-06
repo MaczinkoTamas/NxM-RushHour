@@ -18,9 +18,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+// A pályák megoldhatóságának tesztjei: nemcsak az érvényességet, hanem
+// azt is ellenőrzi, hogy minden pálya ténylegesen „kijátszható" — vagy
+// kereséssel (BFS az EASY-n), vagy kézzel meghatározott megoldási
+// sorozattal (MEDIUM/HARD). A cél: egy rossz pályaszerkesztés ne
+// engedjen be egyetlen feloldhatatlan pályát sem.
+
 class LevelSolvabilityTest {
-    // Minden pályának legyen megoldása.
-    // A könnyű pályákat kereséssel, a többit ismert lépéssorral ellenőrizzük.
+
+    // A 17-es pálya (Forgalmi labirintus) emberi céljának konkrét
+    // megoldása: a KK/NN fel, a BB/GG/YY/OO le, aztán az RR a kijáratba.
     @Test
     void clearsForgalmiLabirintusForTheHumanTargetWithFullMoves() throws IOException {
         GameSession session = new GameSession(LevelLoader.loadLevel(17));
@@ -37,6 +44,8 @@ class LevelSolvabilityTest {
         assertEquals(TargetOwner.HUMAN, session.winner());
     }
 
+    // Ugyanazon a pályán az AI célja is elérhető: a PP balra, aztán a BB
+    // a bal oldali kijáraton át — az AI is megnyerheti a játékot.
     @Test
     void aiCanWinBySendingItsOwnTargetThroughItsExit() throws IOException {
         GameSession session = new GameSession(LevelLoader.loadLevel(17));
@@ -51,6 +60,9 @@ class LevelSolvabilityTest {
         assertEquals(TargetOwner.AI, session.winner());
     }
 
+    // A fő teszt: minden pálya megoldható. A nehézségtől függően két
+    // stratégiát használ: az EASY-n teljes állapotteret bejáró BFS-t,
+    // a MEDIUM/HARD-on kézzel írt megoldássorozatokat.
     @Test
     void everyConfiguredLevelHasAPathToItsExit() throws IOException {
         for (Level level : LevelLoader.loadLevels()) {
@@ -60,18 +72,23 @@ class LevelSolvabilityTest {
         }
     }
 
-    // A cél ne induljon már a kijáratnál, és minden kijárati sávban legyen elegendő akadályozó jármű.
+    // A pályaszerkesztés minőségi szabályai: a céljármű nem indulhat a
+    // kijáratnál, és a kijárati sávban elég blokkoló járműnek kell lennie,
+    // különben a pálya triviálissá válna.
     @Test
     void everyConfiguredLevelHasExpectedExitBlockers() throws IOException {
         for (Level level : LevelLoader.loadLevels()) {
             Vehicle target = level.targetFor(TargetOwner.HUMAN);
             int exitRow = level.targetGoal(TargetOwner.HUMAN)
                     .exitCoordinate().rowIndex(level.rowCount());
+            // A céljármű már a kijáratnál áll-e (azonnali győzelem)?
             boolean targetAlreadyAtExit = level.exitSide() == ExitSide.RIGHT
                     ? target.column() + target.length() - 1 >= level.columnCount()
                     : target.column() < 0;
             assertFalse(targetAlreadyAtExit,
                     () -> "Target starts at the exit in " + level.name());
+            // A kijárati sávban (a cél sorától a tábla széléig) számoljuk a
+            // nem cél-járműveket, amelyek a sávot elfoglalják.
             Set<String> blockers = new HashSet<>();
             int firstColumn = level.exitSide() == ExitSide.RIGHT
                     ? target.column() + target.length() : target.column() - 1;
@@ -85,6 +102,8 @@ class LevelSolvabilityTest {
                     }
                 }
             }
+            // A bevezető pályák (az első két, a 7/8-as, a 13/14-es) kevesebb
+            // blokkolót igényelnek; a többi legalább 4-et.
             boolean introductoryLevel = level.id() <= 2
                     || level.id() == 7 || level.id() == 8
                     || level.id() == 13 || level.id() == 14;
@@ -116,6 +135,10 @@ class LevelSolvabilityTest {
         }
     }
 
+    // A MEDIUM/HARD pályák megoldása: a level.id()-hez kötött, kézzel
+    // írt lépéssorozatok, plusz a „közös" minta a maradék nehéz pályákra.
+    // A lépések a GameSession.moveSteps-szel futnak, így a teljes
+    // játéklogika (ütközés, határ, cél) is ellenőrzés alatt van.
     private boolean isSolvableWithPlannedMoves(Level level) {
         GameSession session = new GameSession(level);
         // A közepes pályák első csoportjaihoz kézzel meghatározott megoldássorozat tartozik.
@@ -162,10 +185,12 @@ class LevelSolvabilityTest {
                     && session.moveSteps("OO", Direction.DOWN, 1).successful()
                     && moveTargetToExit(session);
         }
+        // A „közös" minta a maradék nehéz pályákra: a PP-t a kijárat
+        // irányába mozgatja (a távolság a kijárat oldaltól függ), aztán
+        // a BB/GG/YY/OO-t le, végül a céljárművet a kijáratba.
         boolean leftExit = level.exitSide() == ExitSide.LEFT;
         Direction helperDirection = leftExit ? Direction.RIGHT : Direction.LEFT;
         int helperDistance = leftExit ? 4 : 2;
-        // A többi nehéz pálya közös megoldása előbb elmozdítja a segédjárművet és a kijárati sáv blokkolóit.
         if (!session.moveSteps("PP", helperDirection, helperDistance).successful()) {
             return false;
         }
@@ -177,6 +202,8 @@ class LevelSolvabilityTest {
         return moveTargetToExit(session);
     }
 
+    // A céljárművet a kijárat irányába, a szükséges távolságra mozgatja;
+    // a cél elérése a befejezés.
     private boolean moveTargetToExit(GameSession session) {
         Level level = session.level();
         Vehicle target = level.targetFor(TargetOwner.HUMAN);
@@ -188,6 +215,9 @@ class LevelSolvabilityTest {
                 && session.targetReached(TargetOwner.HUMAN);
     }
 
+    // Az EASY pályák megoldhatósága teljes állapotteret bejáró
+    // szélességi kereséssel (BFS): a járművek pozícióit állapotként
+    // tárolja, a visited halmazzal az ismétlődéseket szűri ki.
     private boolean isSolvable(Level level) {
         List<Vehicle> vehicles = level.vehicles();
         int targetIndex = 0;
@@ -210,6 +240,8 @@ class LevelSolvabilityTest {
             List<Position> state = queue.removeFirst();
             Vehicle target = vehicles.get(targetIndex);
             Position targetPosition = state.get(targetIndex);
+            // A cél elérve, ha a céljármű a kijárat sorában és a
+            // megfelelő oldalon a táblán kívülre ért.
             if (targetPosition.row() == level.exitCoordinate().rowIndex(level.rowCount())
                     && (level.exitSide() == ExitSide.RIGHT
                             && targetPosition.column() + target.length() - 1
@@ -217,6 +249,8 @@ class LevelSolvabilityTest {
                         || level.exitSide() == ExitSide.LEFT && targetPosition.column() < 0)) {
                 return true;
             }
+            // Minden járműt megpróbálunk egy lépéssel mozgatni; az új
+            // állapotok a sorba kerülnek, ha még nem látott.
             for (int index = 0; index < vehicles.size(); index++) {
                 addNextStates(level, vehicles, state, index, queue, visited);
             }
@@ -224,6 +258,8 @@ class LevelSolvabilityTest {
         return false;
     }
 
+    // Egyetlen jármű lehetséges 1-lépéses mozgatásait generálja az
+    // adott állapotból; a jogszerűséget a canOccupy ellenőrzi.
     private void addNextStates(
             Level level,
             List<Vehicle> vehicles,
@@ -235,6 +271,7 @@ class LevelSolvabilityTest {
         Vehicle moving = vehicles.get(movingIndex);
         Position position = state.get(movingIndex);
         for (Direction direction : Direction.values()) {
+            // A jármű csak a saját tengelye mentén mozoghat.
             if (direction.orientation() != moving.orientation()) {
                 continue;
             }
@@ -253,6 +290,9 @@ class LevelSolvabilityTest {
         }
     }
 
+    // A GameSession.movementProblem logikáját utánozza az állapottéren:
+    // a jármű új cellái nem mehetnek a táblán kívülre (kivéve a saját
+    // kijárat-celláját), nem ütközhetnek akadállyal vagy másik járművel.
     private boolean canOccupy(
             Level level,
             List<Vehicle> vehicles,
@@ -265,6 +305,8 @@ class LevelSolvabilityTest {
         for (Obstacles.Cell cell : moving.occupiedCellsAt(next.row(), next.column())) {
             int row = cell.row();
             int column = cell.column();
+            // A céljármű a saját kijárat-celláján áthaladhat — ez az
+            // egyetlen megengedett táblán-kívüli pozíció.
             TargetGoal goal = moving.target()
                     ? level.targetGoal(moving.targetOwner()) : null;
             boolean exitingRight = direction == Direction.RIGHT
@@ -293,6 +335,7 @@ class LevelSolvabilityTest {
         return true;
     }
 
+    // Megmondja, hogy a jármű az adott pozícióból lefedi-e a megadott cellát.
     private boolean occupies(Vehicle vehicle, Position position, int row, int column) {
         return vehicle.occupiedCellsAt(position.row(), position.column())
                 .contains(new Obstacles.Cell(row, column));

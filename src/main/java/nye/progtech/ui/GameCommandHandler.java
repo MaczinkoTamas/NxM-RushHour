@@ -10,6 +10,11 @@ import java.io.PrintStream;
 import java.util.Locale;
 import java.util.Objects;
 
+// A beírt parancsokat a GameSession hívásaira fordítja: a ConsoleGame
+// minden körben a processTurn-on keresztül a handle()-t hívja meg.
+// A parancsnév angol és magyar változatban is elfogadott; a súgó
+// (GameHelp) a játékmódot is figyelembe veszi.
+
 final class GameCommandHandler implements CommandHandler {
     private final PrintStream output;
     private final GameSaveStore saveStore;
@@ -21,10 +26,16 @@ final class GameCommandHandler implements CommandHandler {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
+    // A beírt parancs feldolgozása: üres bemenetre semmit nem csinál,
+    // a parancsnevet kisbetűsre hozza, és a switch-cel irányítja a
+    // megfelelő privát metódushoz.
     public void handle(GameSession session, String command) throws IOException {
         if (command.isBlank()) {
+            // Az üres Enter a körben „üres lépés" — a ConsoleGame ettől
+            // függetlenül folytatja a játékmenetet.
             return;
         }
+        // A parancsot legfeljebb 3 részre daraboljuk: név + 2 argumentum.
         String[] parts = command.split("\\s+", 3);
         switch (parts[0].toLowerCase(Locale.ROOT)) {
             case "b", "back", "exit", "next", "kilépés", "következő" -> session.leaveLevel();
@@ -36,18 +47,23 @@ final class GameCommandHandler implements CommandHandler {
         }
     }
 
+    // A move <autóazonosító> <célkoordináta> parancs feldolgozása;
+    // a rossz argumentumszám esetén használati útmutatást ad.
     private void moveVehicle(GameSession session, String[] parts) {
         if (parts.length != 3) {
-            output.println("Használat: move <autóazonosító> <célkoordináta>");
+            output.println("Használat: mozgat <autóazonosító> <célkoordináta>");
             return;
         }
         printMoveResult(session.move(parts[1], parts[2]));
     }
 
+    // A MoveResult üzenetének kiírása a konzolra.
     private void printMoveResult(MoveResult result) {
         output.println(result.message());
     }
 
+    // Az undo [n] parancs: alapértelmezés szerint 1 mezőlépést von vissza;
+    // a hibákat (túl sok, győzelem után, érvénytelen szám) elkapja és kiírja.
     private void undoMoves(GameSession session, String[] parts) {
         try {
             int count = parts.length == 1 ? 1 : Integer.parseInt(parts[1]);
@@ -58,11 +74,14 @@ final class GameCommandHandler implements CommandHandler {
         }
     }
 
+    // A mentés <név> parancs: a teljes command-ot kapja (nem a parts-ot),
+    // mert a mentés neve szóközöket is tartalmazhat — a név a parancsszó
+    // utáni substring-ből jön, így bármelyik aliasz hossza működik.
+    // A pillanatképet a GameSaveStore menti.
     private void saveGame(GameSession session, String command) throws IOException {
-        String name = command.length() > "save".length()
-                ? command.substring("save".length()).trim() : "";
+        String name = command.replaceFirst("^\\S+\\s*", "").trim();
         if (name.isBlank()) {
-            output.println("Használat: save <név>");
+            output.println("Használat: mentés <név>");
             return;
         }
         saveStore.saveSession(session, name);

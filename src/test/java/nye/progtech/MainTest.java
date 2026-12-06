@@ -29,8 +29,8 @@ class MainTest {
         }
 
         String text = output.toString(StandardCharsets.UTF_8);
-        assertTrue(text.contains("Main Menu"));
-        assertTrue(Stream.of("Play", "Load game", "Settings", "Exit")
+        assertTrue(text.contains("Főmenü"));
+        assertTrue(Stream.of("Játék", "Mentés betöltése", "Beállítások", "Kilépés")
                 .allMatch(text::contains));
     }
 }

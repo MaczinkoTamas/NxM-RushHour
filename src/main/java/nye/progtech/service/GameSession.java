@@ -6,7 +6,6 @@ import nye.progtech.model.map.ExitSide;
 import nye.progtech.model.map.GridCoordinate;
 import nye.progtech.model.map.Level;
 import nye.progtech.model.map.MoveResult;
-import nye.progtech.model.map.Obstacles;
 import nye.progtech.model.map.Orientation;
 import nye.progtech.model.map.TargetGoal;
 import nye.progtech.model.map.TargetOwner;
@@ -15,97 +14,103 @@ import nye.progtech.model.map.Vehicle;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+// A játék aktuális állapotát kezeli egyetlen Level körül: a járművek
+// pozícióit, a lépésszámlálót, az undo-előzményeket, a győzelmet és a
+// pálya aktív/zárt állapotát. A GameCommandHandler a felhasználói
+// parancsokat, a RandomAiPlayer a botlépéseket ezen keresztül éri el.
+// A mozgás atomikus: ha bármelyik lépés érvénytelen, a teljes
+// lépéssorozat elutasításra kerül — részleges mozgás nincs.
 
 public final class GameSession {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameSession.class);
 
+    // A pálya leírása (immutable): méret, kijárat, nehézség, célok.
     private final Level level;
+    // A mezőlépésenkénti előzmény-verem az undo-hoz; a tetején a legutóbbi lépés van.
     private final Deque<Move> history = new ArrayDeque<>();
+    // A járművek aktuális pozíciói; a Level.vehicles()-ből indul, de a
+    // List.copyOf-pal másolt listával dolgozik, hogy a külső módosítások
+    // ne hassanak vissza.
     private List<Vehicle> vehicles;
+    // A megtett mezőlépések száma (a mentés is ezt tárolja).
     private int totalSteps;
+    // Hamis, ha a játékos elhagyta a pályát (leaveLevel).
     private boolean active = true;
+    // A győztes tulajdonos (HUMAN/AI); null, ha a játék még tart.
     private TargetOwner winner;
 
+    // Új játék a pálya kezdőállásával; a győzelmet azonnal ellenőrzi.
     public GameSession(Level level) {
         this.level = Objects.requireNonNull(level, "level");
         vehicles = level.vehicles();
         winner = findWinner();
     }
 
+    // Új játék mentésből: a pozíciókat a SaveRestorer rendeli a pálya
+    // járműveihez, és a SavedVehicleValidatorral ellenőrzi őket.
     public GameSession(Level level, GameSave save) {
         this(level);
         Objects.requireNonNull(save, "save");
-        if (save.levelId() != level.id()) {
-            throw new IllegalArgumentException("The save belongs to a different level.");
-        }
-        if (save.vehiclePositions().size() != vehicles.size()) {
-            throw new IllegalArgumentException("The save does not contain every vehicle.");
-        }
-
-        // A mentett pozíciókat az eredeti pálya járműveihez rendeli azonosító alapján.
-        List<Vehicle> restoredVehicles = new ArrayList<>(vehicles);
-        Set<String> restoredIds = new HashSet<>();
-        for (GameSave.VehiclePosition position : save.vehiclePositions()) {
-            if (!restoredIds.add(position.vehicleId())) {
-                throw new IllegalArgumentException("The save contains a duplicate vehicle position.");
-            }
-            int index = findVehicleIndex(position.vehicleId());
-            Vehicle original = restoredVehicles.get(index);
-            restoredVehicles.set(index, new Vehicle(original.id(), original.color(),
-                    position.row(), position.column(), original.length(),
-                    original.orientation(), original.targetOwner()));
-        }
-
-        SavedVehicleValidator.validate(level, restoredVehicles);
-        vehicles = List.copyOf(restoredVehicles);
+        vehicles = SaveRestorer.restore(level, save, vehicles);
         totalSteps = save.steps();
         winner = findWinner();
     }
 
+    // A pálya leírását adja vissza.
     public Level level() {
         return level;
     }
 
+    // A járművek aktuális pozícióit adja vissza (nem módosítható másolat).
     public List<Vehicle> vehicles() {
         return List.copyOf(vehicles);
     }
 
+    // A megtett mezőlépések száma.
     public int steps() {
         return totalSteps;
     }
 
+    // Hamis, ha a játékos elhagyta a pályát; a további lépések tiltottak.
     public boolean isActive() {
         return active;
     }
 
+    // Igaz, ha valamelyik céljármű elérte a kijáratát.
     public boolean isWon() {
         return winner != null;
     }
 
+    // A győztes tulajdonosa (HUMAN/AI); null, ha a játék még tart.
     public TargetOwner winner() {
         return winner;
     }
 
+    // Megmondja, hogy az adott tulajdonos céljárműve a kijáratnál áll-e.
     public boolean targetReached(TargetOwner owner) {
         TargetGoal goal = level.targetGoal(owner);
         Vehicle vehicle = vehicles.get(findVehicleIndex(goal.vehicleId()));
         return goal.isAtExit(vehicle, level.rowCount(), level.columnCount());
     }
 
+    // Igaz, ha van visszavonható lépés (és a játék nem győzelmes).
     public boolean canUndo() {
         return !isWon() && !history.isEmpty();
     }
 
+    // A visszavonható mezőlépések száma; győzelem után 0.
     public int undoableSteps() {
         return isWon() ? 0 : history.size();
     }
 
+    // Az adott járműhöz az összes jogszerű 1-lépéses lépést adja vissza:
+    // a jármű tengelyével párhuzamos irányok, ahol a következő cella szabad.
+    // Céljármű, amely már a kijáratnál áll, nem mozoghat.
     public List<LegalMove> legalMoves(String vehicleId) {
         int vehicleIndex = findVehicleIndex(vehicleId);
         Vehicle vehicle = vehicles.get(vehicleIndex);
@@ -115,18 +120,24 @@ public final class GameSession {
         }
         List<LegalMove> legalMoves = new ArrayList<>();
         for (Direction direction : Direction.values()) {
+            // A jármű csak a saját tengelye mentén mozoghat.
             if (vehicle.orientation() != direction.orientation()) {
                 continue;
             }
             int row = vehicle.row() + direction.rowDelta();
             int column = vehicle.column() + direction.columnDelta();
-            if (movementProblem(vehicles, vehicleIndex, vehicle, row, column, direction) == null) {
+            if (MoveRules.movementProblem(level, vehicles, vehicleIndex,
+                    vehicle, row, column, direction) == null) {
                 legalMoves.add(new LegalMove(vehicleId, direction, 1));
             }
         }
         return List.copyOf(legalMoves);
     }
 
+    // Végrehajtja a kért számú lépést a megadott irányba. Minden lépést
+    // a movementProblem-validációval ellenőriz; az első hiba az egész
+    // kérés elutasítását jelenti (részleges mozgás nincs). Siker esetén
+    // a jármű új pozíciója, az előzmény-verem és a lépésszámláló frissül.
     public MoveResult moveSteps(String vehicleId, Direction direction, int distance) {
         if (!active) {
             return reject("A pálya már le van zárva.");
@@ -157,14 +168,15 @@ public final class GameSession {
                     + " irányban, a saját tengelye mentén mozgatható.");
         }
 
+        // A teljes lépéssorozatot előbb egy tervezett másolatban szimuláljuk.
         List<Vehicle> plannedVehicles = new ArrayList<>(vehicles);
         List<Move> plannedHistory = new ArrayList<>();
         for (int step = 0; step < distance; step++) {
             vehicle = plannedVehicles.get(vehicleIndex);
             int row = vehicle.row() + direction.rowDelta();
             int column = vehicle.column() + direction.columnDelta();
-            String problem = movementProblem(
-                    plannedVehicles, vehicleIndex, vehicle, row, column, direction);
+            String problem = MoveRules.movementProblem(
+                    level, plannedVehicles, vehicleIndex, vehicle, row, column, direction);
             if (problem != null) {
                 return reject(problem);
             }
@@ -174,10 +186,13 @@ public final class GameSession {
             if (movedVehicle.target() && targetGoal(movedVehicle)
                     .isAtExit(movedVehicle, level.rowCount(), level.columnCount())
                     && step < distance - 1) {
+                // A céljármű nem léphet túl a kijáraton: a további lépések
+                // már a pálya szélén kívülre vinnék.
                 return reject("A kért lépés túlnyúlna a cél kijáratán.");
             }
         }
 
+        // A szimuláció sikeres: az új állást és az előzményt alkalmazzuk.
         vehicles = List.copyOf(plannedVehicles);
         for (Move move : plannedHistory) {
             history.push(move);
@@ -196,6 +211,8 @@ public final class GameSession {
         return new MoveResult(true, distance, distance + " lépés sikeresen megtéve.");
     }
 
+    // A felhasználói koordináta-jelölésből (pl. "F7") számolja a mozgást
+    // a jármű tengelye mentén; a céljármű a saját kijáratára is elvihető.
     public MoveResult move(String vehicleId, String coordinateNotation) {
         GridCoordinate coordinate;
         try {
@@ -212,10 +229,11 @@ public final class GameSession {
         Vehicle vehicle = vehicles.get(vehicleIndex);
         TargetGoal goal = vehicle.target()
                 ? level.targetGoal(vehicle.targetOwner()) : null;
-        if (goal != null && goal.exitSide() == ExitSide.LEFT
-                && coordinate.equals(goal.exitCoordinate())
-                && vehicle.row() == goal.exitCoordinate().rowIndex(level.rowCount())) {
-            return moveSteps(vehicleId, Direction.LEFT, vehicle.column() + 1);
+        // A koordináta a cél saját kijáratára is mutathat: ezt a speciális
+        // esetet a szokásos tengely-számítás előtt kezeljük.
+        MoveResult exitMove = moveTowardOwnExit(vehicleId, vehicle, goal, coordinate);
+        if (exitMove != null) {
+            return exitMove;
         }
         int targetRow;
         int targetColumn;
@@ -223,14 +241,10 @@ public final class GameSession {
             targetRow = coordinate.rowIndex(level.rowCount());
             targetColumn = coordinate.columnIndex(level.columnCount());
         } catch (IllegalArgumentException exception) {
-            if (goal != null && goal.exitSide() == ExitSide.RIGHT
-                    && coordinate.equals(goal.exitCoordinate())) {
-                int distanceToExit = Math.max(1,
-                        level.columnCount() - vehicle.column() - vehicle.length() + 1);
-                return moveSteps(vehicleId, Direction.RIGHT, distanceToExit);
-            }
             return reject(exception.getMessage());
         }
+        // A vízszintes jármű csak ugyanabban a sorban, függőlegesben
+        // csak ugyanabban az oszlopban mozgatható.
         if (targetRow == vehicle.row() && targetColumn != vehicle.column()
                 && vehicle.orientation() == Orientation.HORIZONTAL) {
             int delta = targetColumn - vehicle.column();
@@ -244,10 +258,37 @@ public final class GameSession {
         return reject("A megadott koordináta nem mozgatható elérés az autó tengelye mentén.");
     }
 
+    // A koordináta a cél saját kijáratára mutat-e; ha igen, a kijárat-speciális
+    // lépésszámítást adja vissza (LEFT: teljes kitolatás a sorban, RIGHT: a
+    // hátralévő távolság a táblaszintig). Nem kijárat-esetben null-t ad.
+    private MoveResult moveTowardOwnExit(String vehicleId, Vehicle vehicle,
+            TargetGoal goal, GridCoordinate coordinate) {
+        if (goal == null || !coordinate.equals(goal.exitCoordinate())) {
+            return null;
+        }
+        if (goal.exitSide() == ExitSide.LEFT
+                && vehicle.row() == goal.exitCoordinate().rowIndex(level.rowCount())) {
+            // A bal oldali kijárat koordinátája a táblán belül is értelmezhető;
+            // a céljárműnek a teljes kitolatás kell a sorban.
+            return moveSteps(vehicleId, Direction.LEFT, vehicle.column() + 1);
+        }
+        if (goal.exitSide() == ExitSide.RIGHT) {
+            // A jobb oldali kijárat koordinátája a táblán kívülre esik;
+            // a cél felé a hátralévő teljes távolságot mozgatjuk.
+            int distanceToExit = Math.max(1,
+                    level.columnCount() - vehicle.column() - vehicle.length() + 1);
+            return moveSteps(vehicleId, Direction.RIGHT, distanceToExit);
+        }
+        return null;
+    }
+
+    // Egy mezőlépést von vissza.
     public void undo() {
         undo(1);
     }
 
+    // Több mezőlépést von vissza a legutolsótól kezdve. A jármű pozíciója
+    // a history-ben tárolt előző cellára áll vissza, a lépésszámláló csökken.
     public void undo(int moveCount) {
         if (isWon()) {
             throw new IllegalStateException("A completed game cannot be undone.");
@@ -271,6 +312,8 @@ public final class GameSession {
         LOGGER.info(moveCount + " lépés visszavonva.");
     }
 
+    // A pillanatképet készíti el a mentéshez: a járművek aktuális pozíciói,
+    // a pálya azonosítója és a lépésszám.
     public GameSave save(String name) {
         List<GameSave.VehiclePosition> positions = vehicles.stream()
                 .map(vehicle -> new GameSave.VehiclePosition(
@@ -280,64 +323,19 @@ public final class GameSession {
         return new GameSave(name, level.id(), steps(), positions);
     }
 
+    // A pályát lezárja; a további mozgások és a visszavonás is tiltott.
     public void leaveLevel() {
         active = false;
         LOGGER.info("Pálya elhagyva: " + level.name());
     }
 
-    private String movementProblem(
-            List<Vehicle> currentVehicles,
-            int vehicleIndex,
-            Vehicle vehicle,
-            int row,
-            int column,
-            Direction direction
-    ) {
-        TargetGoal goal = vehicle.target()
-                ? level.targetGoal(vehicle.targetOwner()) : null;
-        boolean targetLeavingThroughExit = goal != null
-                && ((direction == Direction.RIGHT && goal.exitSide() == ExitSide.RIGHT)
-                    || (direction == Direction.LEFT && goal.exitSide() == ExitSide.LEFT))
-                && row == goal.exitCoordinate().rowIndex(level.rowCount());
-
-        for (Obstacles.Cell occupiedCell : vehicle.occupiedCellsAt(row, column)) {
-            int occupiedRow = occupiedCell.row();
-            int occupiedColumn = occupiedCell.column();
-            if (occupiedRow < 0 || occupiedRow >= level.rowCount()) {
-                return "A mozgás kilépne a pálya szélén.";
-            }
-            if (occupiedColumn < 0 || occupiedColumn >= level.columnCount()) {
-                if (targetLeavingThroughExit
-                        && goal.isExitCell(occupiedRow, occupiedColumn,
-                                level.rowCount(), level.columnCount())) {
-                    continue;
-                }
-                return "A mozgás kilépne a pálya szélén, nem a kijáraton keresztül.";
-            }
-            if (level.obstacles().cells().contains(
-                    new Obstacles.Cell(occupiedRow, occupiedColumn))) {
-                return "A mozgás akadályba ütközne a "
-                        + GridCoordinate.fromGrid(occupiedRow, occupiedColumn,
-                                level.rowCount(), level.columnCount())
-                        + " mezőn.";
-            }
-            for (int otherIndex = 0; otherIndex < currentVehicles.size(); otherIndex++) {
-                if (otherIndex != vehicleIndex
-                        && occupies(currentVehicles.get(otherIndex), occupiedRow, occupiedColumn)) {
-                    return "A mozgás egy másik autóval ütközne a "
-                            + GridCoordinate.fromGrid(occupiedRow, occupiedColumn,
-                                    level.rowCount(), level.columnCount())
-                            + " mezőn.";
-                }
-            }
-        }
-        return null;
-    }
-
+    // A jármű tulajdonosához tartozó célt adja vissza.
     private TargetGoal targetGoal(Vehicle vehicle) {
         return level.targetGoal(vehicle.targetOwner());
     }
 
+    // Megkeresi, hogy valamelyik céljármű elérte-e a kijáratát;
+    // a HUMAN-t és az AI-t is ellenőrzi, az első találatot adja vissza.
     private TargetOwner findWinner() {
         for (TargetOwner owner : List.of(TargetOwner.HUMAN, TargetOwner.AI)) {
             TargetGoal goal = level.targetGoal(owner);
@@ -349,10 +347,7 @@ public final class GameSession {
         return null;
     }
 
-    private boolean occupies(Vehicle vehicle, int row, int column) {
-        return vehicle.occupies(row, column);
-    }
-
+    // A járműt a megadott pozícióba állítja (a többi mezője változatlan).
     private void updateVehicle(int vehicleIndex, int row, int column) {
         Vehicle current = vehicles.get(vehicleIndex);
         Vehicle moved = movedTo(current, row, column);
@@ -361,11 +356,13 @@ public final class GameSession {
         vehicles = List.copyOf(updatedVehicles);
     }
 
+    // A jármű másolatát készíti el az új pozícióval; a többi mezője változatlan.
     private Vehicle movedTo(Vehicle vehicle, int row, int column) {
         return new Vehicle(vehicle.id(), vehicle.color(), row, column,
                 vehicle.length(), vehicle.orientation(), vehicle.targetOwner());
     }
 
+    // Az azonosító alapján megkeresi a jármű indexét a vehicles listában.
     private int findVehicleIndex(String vehicleId) {
         for (int index = 0; index < vehicles.size(); index++) {
             if (vehicles.get(index).id().equals(vehicleId)) {
@@ -375,14 +372,18 @@ public final class GameSession {
         throw new IllegalArgumentException("Ismeretlen autóazonosító: " + vehicleId);
     }
 
+    // Elutasított lépés eredménye: a loggerbe írja az indoklást,
+    // és a hívónak egy unsuccessful MoveResult-ot ad vissza.
     private MoveResult reject(String message) {
         LOGGER.warn("{}", message);
         return new MoveResult(false, 0, message);
     }
 
+    // Egy mezőlépés előzménye: melyik jármű, honnan mozgott el.
     private record Move(String vehicleId, int previousRow, int previousColumn) {
     }
 
+    // Egy jogszerű lépés: a jármű, az irány és a lépésszám.
     public record LegalMove(String vehicleId, Direction direction, int distance) {
     }
 }
