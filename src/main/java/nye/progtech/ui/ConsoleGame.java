@@ -65,6 +65,8 @@ public final class ConsoleGame {
     }
 
     public void run() throws IOException {
+        output.println("Üdvözöljük a NxM-RushHour játékban!");
+        output.println();
         boolean running = true;
         while (running && input.hasNextLine()) {
             printMainMenu();
@@ -275,42 +277,65 @@ public final class ConsoleGame {
 
     /** Lefuttatja a játékot, és az első győzelemkor elmenti az eredményt. */
     private GameSession playLevel(GameSession session, String playerName) throws IOException {
-        boolean winAnnounced = false;
-        boolean winRecorded = false;
         GameTurnManager turnManager = new GameTurnManager(
                 mainMenu.settings(), aiPlayer);
         GameCommandHandler commandHandler = new GameCommandHandler(
                 output, saveStore, mainMenu.settings());
-        winRecorded = recordWinIfNeeded(session, playerName, winRecorded);
+        GameLevelState state = new GameLevelState(playerName);
+        state.winRecorded = recordWinIfNeeded(session, playerName, state.winRecorded);
         while (session.isActive() && input.hasNextLine()) {
-            output.println(turnManager.currentPlayerLabel() + " következik.");
-            BoardRenderer.print(session, output);
-            if (session.isWon()) {
-                if (!winAnnounced) {
-                    output.println(session.winner() == TargetOwner.HUMAN
-                            ? "Gratulálok, megoldottad a pályát!"
-                            : "Az AI nyerte a játékot.");
-                    winAnnounced = true;
-                }
-                output.println("A pályaválasztóhoz: next; lépések visszavonása: undo; kilépés: b.");
-            } else {
-                output.println("Írd be: help — irányítás és parancsok");
-            }
-            printPrompt(gamePrompt(turnManager.currentPlayerLabel()));
-            int stepsBeforeCommand = session.steps();
-            commandHandler.handle(session, readLine().trim());
-            winRecorded = recordWinIfNeeded(session, playerName, winRecorded);
-            var aiMove = turnManager.completeHumanTurn(
-                    session, session.steps() > stepsBeforeCommand);
-            if (aiMove.isPresent()) {
-                printAiMove(aiMove.orElseThrow());
-                winRecorded = recordWinIfNeeded(session, playerName, winRecorded);
-            }
-            if (!session.isWon()) {
-                winAnnounced = false;
-            }
+            processTurn(session, turnManager, commandHandler, state);
+            renderBoardAndStatus(session, state);
         }
         return session;
+    }
+
+    private void processTurn(GameSession session, GameTurnManager turnManager,
+            GameCommandHandler commandHandler, GameLevelState state) throws IOException {
+        output.println(turnManager.currentPlayerLabel() + " következik.");
+        printPrompt(gamePrompt(turnManager.currentPlayerLabel()));
+        int stepsBeforeCommand = session.steps();
+        commandHandler.handle(session, readLine().trim());
+        state.winRecorded = recordWinIfNeeded(session, state.playerName, state.winRecorded);
+        var aiMove = turnManager.completeHumanTurn(
+                session, session.steps() > stepsBeforeCommand);
+        if (aiMove.isPresent()) {
+            printAiMove(aiMove.orElseThrow());
+            state.winRecorded = recordWinIfNeeded(session, state.playerName, state.winRecorded);
+        }
+        if (!session.isWon()) {
+            state.winAnnounced = false;
+        }
+    }
+
+    private void renderBoardAndStatus(GameSession session, GameLevelState state) {
+        BoardRenderer.print(session, output);
+        if (session.isWon()) {
+            announceWin(session, state);
+            output.println("A pályaválasztóhoz: next; lépések visszavonása: undo; kilépés: b.");
+        } else {
+            output.println("Írd be: help — irányítás és parancsok");
+        }
+    }
+
+    private void announceWin(GameSession session, GameLevelState state) {
+        if (!state.winAnnounced) {
+            output.println(session.winner() == TargetOwner.HUMAN
+                    ? "Gratulálok, megoldottad a pályát!"
+                    : "Az AI nyerte a játékot.");
+            state.winAnnounced = true;
+        }
+    }
+
+    // Egy játékkör állapotát követő segítő osztály.
+    private static class GameLevelState {
+        String playerName;
+        boolean winAnnounced = false;
+        boolean winRecorded = false;
+
+        GameLevelState(String playerName) {
+            this.playerName = playerName;
+        }
     }
 
     /** Egyszer rögzíti a győzelmet, és jelzi, hogy ez már megtörtént-e. */

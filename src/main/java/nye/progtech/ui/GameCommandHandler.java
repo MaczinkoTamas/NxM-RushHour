@@ -10,7 +10,7 @@ import java.io.PrintStream;
 import java.util.Locale;
 import java.util.Objects;
 
-final class GameCommandHandler {
+final class GameCommandHandler implements CommandHandler {
     private final PrintStream output;
     private final GameSaveStore saveStore;
     private final GameSettings settings;
@@ -21,17 +21,17 @@ final class GameCommandHandler {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
-    void handle(GameSession session, String command) throws IOException {
+    public void handle(GameSession session, String command) throws IOException {
         if (command.isBlank()) {
             return;
         }
         String[] parts = command.split("\\s+", 3);
         switch (parts[0].toLowerCase(Locale.ROOT)) {
-            case "b", "back", "exit", "next" -> session.leaveLevel();
-            case "help", "h", "?" -> GameHelp.print(settings.gameMode(), output);
-            case "move" -> moveVehicle(session, parts);
-            case "undo" -> undoMoves(session, parts);
-            case "save" -> saveGame(session, command);
+            case "b", "back", "exit", "next", "kilépés", "következő" -> session.leaveLevel();
+            case "help", "h", "?", "segítség", "súgó" -> GameHelp.print(settings.gameMode(), output);
+            case "move", "mozgat" -> moveVehicle(session, parts);
+            case "undo", "visszavon" -> undoMoves(session, parts);
+            case "save", "mentés" -> saveGame(session, command);
             default -> output.println("Ismeretlen parancs.");
         }
     }
